@@ -1561,7 +1561,6 @@ const window = undefined;
   var TEX_CACHE_ORDER = [];
 
   var TEX_CACHE_MAX = 1024;
-  function texCacheMax() { return texQMutate() === 'serial' ? 24 : TEX_CACHE_MAX; }
   function texLimits() {
     var Kk = K();
     return (Kk && Kk.TEXTURE_LIMITS) || { perRecipe: 8, size: 512, defaultSize: 256, pixels: 1572864, repeat: 64, repeatMin: 0.01, assetDim: 1024, assetBytes: 4194304 };
@@ -1584,7 +1583,7 @@ const window = undefined;
     if (own(TEX_CACHE, key)) return;
     TEX_CACHE[key] = tex;
     TEX_CACHE_ORDER.push(key);
-    while (TEX_CACHE_ORDER.length > texCacheMax()) {
+    while (TEX_CACHE_ORDER.length > TEX_CACHE_MAX) {
       var old = TEX_CACHE_ORDER.shift(), t = TEX_CACHE[old];
       delete TEX_CACHE[old];
 
@@ -1803,16 +1802,15 @@ const window = undefined;
     }, step);
   }
 
-  function texSlotCall(slot, msg, transfer, ms, serialTimer) {
+  function texSlotCall(slot, msg, transfer, ms) {
     return new Promise(function (resolve) {
-      var id = 't' + (++TEX_WORKER_SEQ), lim = ms || 30000, timer = null;
-      TEX_WORKER_WAIT[id] = function (m) { if (timer) clearTimeout(timer); resolve(m); };
+      var id = 't' + (++TEX_WORKER_SEQ);
+      TEX_WORKER_WAIT[id] = resolve;
       if (!slot.n) slot.heard = texNow();
       slot.ids[id] = 1; slot.n++;
-      if (serialTimer) timer = setTimeout(function () { if (TEX_WORKER_WAIT[id]) { delete TEX_WORKER_WAIT[id]; if (slot.ids[id]) { delete slot.ids[id]; slot.n = Math.max(0, slot.n - 1); } resolve({ ok: false, code: 'worker-timeout' }); } }, lim);
-      else texSlotWatch(slot, lim);
+      texSlotWatch(slot, ms || 30000);
       try { slot.w.postMessage(Object.assign({ requestId: id }, msg), transfer || []); }
-      catch (e) { delete TEX_WORKER_WAIT[id]; delete slot.ids[id]; slot.n = Math.max(0, slot.n - 1); if (timer) clearTimeout(timer); resolve({ ok: false, code: 'worker-post-failed' }); }
+      catch (e) { delete TEX_WORKER_WAIT[id]; delete slot.ids[id]; slot.n = Math.max(0, slot.n - 1); resolve({ ok: false, code: 'worker-post-failed' }); }
     });
   }
 
@@ -1828,7 +1826,7 @@ const window = undefined;
     var code = 'self.DataEngineRecipeKernel.registerTexture({id:' + JSON.stringify(e.id) + ',version:' + JSON.stringify(e.version) + ',desc:' + JSON.stringify(e.desc || '')
       + ',params:' + JSON.stringify(e.params) + ',generate:(' + e.source + ')},' + JSON.stringify(e.owner) + ');';
     var url = URLx.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-    slot.reg[tag] = texSlotCall(slot, { type: 'texture-register', id: e.id, fingerprint: e.fingerprint, url: url }, null, texTimeoutMs(opts), texQMutate() === 'serial').then(function (m) {
+    slot.reg[tag] = texSlotCall(slot, { type: 'texture-register', id: e.id, fingerprint: e.fingerprint, url: url }, null, texTimeoutMs(opts)).then(function (m) {
       try { URLx.revokeObjectURL(url); } catch (eR) { }
       if (!m || !m.ok) delete slot.reg[tag];
       return m || { ok: false, code: 'worker-register-failed' };
@@ -1859,11 +1857,6 @@ const window = undefined;
       if (best) best.pend = (best.pend || 0) + 1;
       t.run(best || null);
     });
-  }
-
-  function texSerialSlot(opts) {
-    if (!TEX_WORKERS.length) { var s = texWorkerNew(opts); if (!s) return null; TEX_WORKERS.push(s); TEX_STATS.workers = 1; }
-    return TEX_WORKERS[0];
   }
 
   function texAsyncWanted(opts) {
@@ -1899,7 +1892,7 @@ const window = undefined;
     o.wallMs = S.firstAt && S.lastAt ? Math.round(S.lastAt - S.firstAt) : 0;
     o.dedupe = S.requests ? +((S.joined + S.pixReuse) / S.requests).toFixed(4) : 0;
     o.pending = TEX_JOBS.pending; o.queued = TEX_Q.length; o.pool = TEX_WORKERS.length; o.poolMax = texPoolSize(null);
-    o.mode = texQMutate() === 'serial' ? 'serial(mutate)' : 'pool';
+    o.mode = 'pool';
     return o;
   }
 
@@ -1936,16 +1929,15 @@ const window = undefined;
   function texJob(key, ref, genOpts, pack, opts, size) {
     TEX_JOBS.pending++; TEX_STATS.jobs++;
     if (!TEX_STATS.firstAt) TEX_STATS.firstAt = texAbs();
-    var serial = texQMutate() === 'serial';
     var pix = { state: 'pending', packs: [pack], g: null };
-    if (!serial) texPixPut(key, pix);
+    texPixPut(key, pix);
     var t0 = texNow(), store = textureStore(), info = { key: key, id: str(ref.id), size: ref.size, via: '', why: '', ms: 0 };
     var prio = isFiniteNum(opts && opts.texturePriority) ? opts.texturePriority : 0, retried = false;
     function done(g, via, why, extra) {
       var tf = texNow(), ok = g && g.ok !== false && g.data;
       pix.packs.forEach(function (p) { if (ok) texFill(p, g); else p.state = 'failed'; });
       if (!ok) info.error = (g && (g.error || g.code)) || 'unknown';
-      if (!serial) texPixDone(key, ok ? g : null);
+      texPixDone(key, ok ? g : null);
       info.fillMs = +(texNow() - tf).toFixed(2);
       info.via = via; info.why = why || ''; info.ms = +(texNow() - t0).toFixed(2);
       if (extra) Object.keys(extra).forEach(function (k) { info[k] = extra[k]; });
@@ -1969,10 +1961,10 @@ const window = undefined;
         var tw = texNow(), sentAbs = texAbs();
         var msgT = { type: 'texture', ref: ref, options: genOpts };
         if (inWorkerStore) { msgT.store = store.spec; msgT.key = key; msgT.size = size; }
-          return texSlotCall(slot, msgT, null, texTimeoutMs(opts), serial).then(function (m) {
+        return texSlotCall(slot, msgT, null, texTimeoutMs(opts)).then(function (m) {
           var rt = +(texNow() - tw).toFixed(2), recvAbs = texAbs();
 
-          if ((!m || !m.ok) && !serial && !retried && /^worker-(timeout|error)$/.test(str(m && m.code))) { retried = true; TEX_STATS.requeued++; texQPush({ prio: prio, opts: opts, run: function (s2) { return onSlot(s2, postAbs); } }); return; }
+          if ((!m || !m.ok) && !retried && /^worker-(timeout|error)$/.test(str(m && m.code))) { retried = true; TEX_STATS.requeued++; texQPush({ prio: prio, opts: opts, run: function (s2) { return onSlot(s2, postAbs); } }); return; }
           if (!m || !m.ok) { sync('worker-' + ((m && m.code) || 'failed')); return; }
           var g = { ok: true, width: m.width, height: m.height, version: m.version, owner: m.owner, data: m.data && new Uint8Array(m.data), normal: m.normal && new Uint8Array(m.normal), roughness: m.roughness && new Uint8Array(m.roughness), ao: m.ao && new Uint8Array(m.ao), trans: m.trans && new Uint8Array(m.trans) };
           if (m.via === 'store') { done(g, 'store', 'store-hit', { store: (store && store.kind) || 'custom', inWorker: true, storeMs: m.storeMs, genMs: num0(m.genMs) }); return; }
@@ -1984,12 +1976,11 @@ const window = undefined;
     }
     function viaWorker() {
       var postAbs = texAbs();
-      if (serial) return onSlot(texSerialSlot(opts), postAbs);
       texQPush({ prio: prio, opts: opts, run: function (slot) { return onSlot(slot, postAbs); } });
       return null;
     }
 
-    var inWorkerStore = !serial && !!(store && store.spec) && texAsyncWanted(opts) && !(opts && opts.textureStoreInWorker === false);
+    var inWorkerStore = !!(store && store.spec) && texAsyncWanted(opts) && !(opts && opts.textureStoreInWorker === false);
     if (inWorkerStore) { viaWorker(); return; }
     var tsg = texNow();
     var first = store ? store.get(key).then(function (r) { info.storeMs = +(texNow() - tsg).toFixed(2); return r; }, function () { info.storeMs = +(texNow() - tsg).toFixed(2); return null; }) : Promise.resolve(null);

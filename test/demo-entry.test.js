@@ -183,8 +183,8 @@ test('取图失败明确报告，仍可预览采用与保存，不导出伪造�
   } finally { app.dispose(); }
 });
 
-test('本地 HTTP 根页、双入口模块及逐文件白名单', { timeout: 20000 }, async () => {
-  const child = spawn(process.execPath, ['tools/serve-browser-demo.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PORT: '0' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+async function withDemo(entry, run) {
+  const child = spawn(process.execPath, ['tools/serve-browser-demo.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PORT: '0', DEMO_ENTRY: entry }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let stderr = '';
   child.stderr.on('data', chunk => { stderr += chunk; });
   try {
@@ -194,13 +194,39 @@ test('本地 HTTP 根页、双入口模块及逐文件白名单', { timeout: 200
       child.once('error', error => { clearTimeout(timer); reject(error); });
       child.once('exit', code => { clearTimeout(timer); reject(new Error(`服务提前退出 ${code} ${stderr}`)); });
     });
-    for (const pathname of ['/', '/examples/browser-demo/', '/examples/browser-demo/index.html']) {
+    await run(base);
+  } finally { child.kill(); }
+}
+
+test('旧双窗回归仍从根页加载完整工作台', { timeout: 20000 }, () =>
+  withDemo('personal', async base => {
+    const html = await (await fetch(base)).text();
+    assert.match(html, /personal-model|demo.js/);
+    assert.equal(html, await (await fetch(base + '/examples/browser-demo/')).text());
+    assert.match(await (await fetch(base + '/examples/b003/')).text(), /沿河商铺/);
+  }));
+
+test('本地 HTTP 根页、双入口模块及逐文件白名单', { timeout: 20000 }, () =>
+  withDemo('', async base => {
+    for (const pathname of ['/examples/browser-demo/', '/examples/browser-demo/index.html']) {
       const response = await fetch(base + pathname);
       assert.equal(response.status, 200);
       const html = await response.text();
       assert.match(html, /personal-model|demo.js/);
       assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     }
+    for (const pathname of ['/', '/examples/b003/', '/examples/b003/index.html']) {
+      const response = await fetch(base + pathname);
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      assert.match(html, /沿河商铺/);
+      assert.match(html, /\/examples\/b003\/viewer.js/);
+      assert.match(html, /href="\/examples\/browser-demo\/"/);
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    }
+    assert.equal((await fetch(base + '/examples/b003/viewer.js')).status, 200);
+    assert.equal((await fetch(base + '/examples/b003/model.js')).status, 200);
+    assert.equal((await fetch(base + '/node_modules/three/examples/jsm/controls/OrbitControls.js')).status, 200);
     for (const name of ['demo.js', 'studio.js', 'personal-model.js', 'style.css']) {
       const root = await fetch(`${base}/${name}`);
       const nested = await fetch(`${base}/examples/browser-demo/${name}`);
@@ -209,7 +235,7 @@ test('本地 HTTP 根页、双入口模块及逐文件白名单', { timeout: 200
       assert.equal(await root.text(), await nested.text());
     }
     for (const pathname of ['/src/browser.js', '/src/authoring.js', '/src/discovery.js', '/src/observation.js', '/src/vendor/browser-scope.js', '/node_modules/three/build/three.module.js']) assert.equal((await fetch(base + pathname)).status, 200);
-    for (const pathname of ['/README.md', '/package.json', '/.git/config', '/.env', '/src/index.js', '/examples/browser-demo/README.md', '/node_modules/', '/src/%5c..%5cpackage.json', '/%00', '/%ZZ', '/%2e%2e/README.md']) assert.equal((await fetch(base + pathname)).status, 404, pathname);
+    for (const pathname of ['/README.md', '/package.json', '/.git/config', '/.env', '/src/index.js', '/examples/browser-demo/README.md', '/node_modules/', '/src/%5c..%5cpackage.json', '/%00', '/%ZZ', '/%2e%2e/README.md', '/examples/b003/../../package.json', '/node_modules/three/examples/jsm/controls/MapControls.js', '/examples/b003/source.md']) assert.equal((await fetch(base + pathname)).status, 404, pathname);
     assert.equal((await fetch(base, { method: 'POST' })).status, 405);
     const head = await fetch(base, { method: 'HEAD' });
     assert.equal(head.status, 200);
@@ -217,5 +243,4 @@ test('本地 HTTP 根页、双入口模块及逐文件白名单', { timeout: 200
     const source = await readFile(new URL('../examples/browser-demo/demo.js', import.meta.url), 'utf8');
     assert.match(source, /window\.demo = Object\.freeze/);
     assert.match(source, /import\('\/src\/discovery.js'\)/);
-  } finally { child.kill(); }
-});
+  }));

@@ -48,6 +48,7 @@ jobs:
       - name: 运行真实浏览器个人模型回归
         run: node tools/browser-demo-regression.mjs
         env:
+          DEMO_ENTRY: personal
           DEMO_ARTIFACT_DIR: ${{ runner.temp }}/personal-model-evidence
       - name: 上传个人模型验收证据
         if: always()
@@ -56,4 +57,17 @@ jobs:
           name: personal-model-browser-evidence
           path: ${{ runner.temp }}/personal-model-evidence/
           if-no-files-found: ignore
+          retention-days: 7
+      - name: 验证 B003 整栋、材质近景和改件回看
+        run: node tools/b003-browser.mjs
+        env:
+          B003_PLAYWRIGHT_MODULE: playwright
+          DEMO_ARTIFACT_DIR: ${{ runner.temp }}/b003-evidence
+      - name: 上传 B003 浏览器验收证据
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b003-browser-evidence
+          path: ${{ runner.temp }}/b003-evidence/
+          if-no-files-found: error
           retention-days: 7

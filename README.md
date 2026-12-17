@@ -4,9 +4,49 @@
 
 **把构造世界的方法保存为数据，让不同的模型接着创造。**
 
-做出一组复杂的几何体，最费力的往往是找出尺寸、排列和形状之间的关系。数据引擎把这些关系写成可复用的算子，用少量带名参数保存作品。下一位创作者或模型可以从上次完成的地方继续，改管径、调间距、换排列，沿用已经验证过的构造方法。一次解决难题的成本就能由多次使用分担。
+数据引擎把物体的构造方法保存为可以执行和修改的数据。模型能直接调整尺寸和装配关系，让引擎生成几何，再对照实际画面修改。
 
-**同一组 120 个环面结的规则阵列**，实测完整配方为 **353 B**。相对展开几何缓冲的 **8,847,360 B**，几何载荷少约 **99.996%**。相对一份索引原型加 120 组平移的 **20,160 B**，少约 **98.25%**。这是未压缩的样例对比。[复算方法与反例](docs/storage-comparison.md)
+## B003 · 江南沿河商铺
+
+![DeepSeek 制作的 B003 沿河商铺，实验室原始渲染](docs/b003/shop.jpg)
+
+*原实验出图：左为 2026 年 12 月 11 日正面，右为 12 月 9 日较早版本的转角视图。*
+
+**这栋商铺由 DeepSeek V4.1 Flash 用数据引擎搭建。** 它复用了 Claude 留下的建造经验和部分构件生成器，按图纸装配、出图，再根据反馈修订。DeepSeek 没有另行导入美术素材，也没有使用 Blender 等外部建模工具。参考照片只用来比对。
+
+面宽 9.5 米，三开间，两层，下店上宅。远看是一栋铺子，近看每垄盖瓦都有弧面，瓦当和滴水各有自己的尺寸与位置。换一栋房子，模型可以复用铺瓦的方法，再决定这一次的瓦距、搭接和出檐。
+
+![B003 实验室渲染，近看构件与材质](docs/b003/detail.jpg)
+
+[瓦当与滴水](docs/b003/tiles.jpg) · [木柱与柜台](docs/b003/shop-floor.jpg) · [楼梯与梁架](docs/b003/stairs.jpg) · [楼板木纹](docs/b003/planks.jpg)
+
+**从仓库运行。** 在克隆目录下使用 Node.js 22 或更高版本：
+
+~~~sh
+npm ci
+npm run demo
+~~~
+
+用支持 WebGL 的浏览器打开[本地商铺](http://127.0.0.1:4173/)。[示例源码](examples/b003/) · [构件与装配入口](examples/b003/model.js) · [同一次实验的过程记录](https://github.com/YIncg03/yuy-civ/blob/main/README.zh-CN.md)
+
+先点“材质近景”，再点“改换窗棂”，对照同一机位的窗棂和檐口。拖动可旋转，滚轮可放大，右键可平移。可随时恢复原件或保存 PNG。
+
+**图像来源与复现。** 上图由 DeepSeek 原实验的渲染帧裁切、排版，未补绘或调色。实验室的青砖配置可引用引擎随包的 Poly Haven 贴图。这里的独立移植改用 `brick.grey` 生成砖面，不依赖外部美术素材、平台账号或模型服务。材质、光照和镜头与原实验有差异。
+
+**五种可单独复用的构件：** [卷草雀替、木货架、酱菜坛、杆秤和槛窗格心](examples/b003/README.md)。
+
+**把货架搬到自己的场景。** 在示例页的开发者控制台运行下面这段代码。它沿用商铺的木料和装配做法，单独生成六层货架。把 `6` 改为 `4`，重新执行即可得到另一件独立对象。
+
+~~~js
+{
+  const THREE = await import("three");
+  const { buildB003Part } = await import("/examples/b003/model.js");
+  const { root, args } = await buildB003Part(THREE, "G58", { shelves: 6 });
+  console.log(root, args.shelves);
+}
+~~~
+
+`root` 是可传给 `scene.add(root)` 的 Three.js 对象。这里只创建对象，页面中的商铺不变。
 
 ## 面向 LLM 的可编程数据存储与转换
 
@@ -24,37 +64,15 @@ LLM 原生的关键在于让模型直接操作有名字、有约束的创作对�
 
 [数据引擎](https://github.com/YIncg03/data-engine)把构造能力和作品保存在模型之外。[Civ](https://github.com/YIncg03/yuy-civ)保留选择方法的依据，让多条路径连同适用条件、失败、反例、反馈和来源一起供后来者查阅。元悠是这条路线的应用与实践环境。用户创作、检验和纠正作品，自主选择共享哪些构件和经验。后来者取用、改造并反馈，两类积累都能随之更新。
 
-例如，给栏杆增加立柱时，先固定两端和柱宽，预测等距布置后最大净距会缩小。只增加一根，读回各段净距和两端位置。若端点移动，先检查定位规则，再修正方法。把同一思路用于音序时，可以固定一小节的时长，在循环中多排一次鼓点，预测相邻起音的最大间隔会缩短。导出一小段，连同跨小节的间隔一起测量。若末尾仍有长空拍，就检查循环边界。能迁移的是定义约束、提出可被推翻的预测、做小实验、对照读回并归因更新的方法。起音检测和听感阈值需要声音领域的知识与重新测试。
+檐口返工时，DeepSeek 起初把瓦当不清晰归因于颜色。沿着生成器追查，`darkMaterial` 控制的其实是瓦下底板。修订时，它把瓦当圆周分段从 10 增到 16，向外移了 15 毫米。复核近景时，已经可以分辨一排独立的圆瓦当。下一位模型既能复用修过的构件，也知道再遇到类似问题应先核对哪个参数真正控制了画面中的那一部分。
 
 两库可独立运行，无需接入元悠。可选的本地交换只检查文件结构和修改前后的差异。Civ 不调用引擎，其 `--export-civ` 即使收到外部文件也只导出内置样例。这个流程不会自动分享个人数据或训练模型。
 
-## 动手改一扇窗
-
-使用 Node.js 22 或更高版本，在仓库根目录运行以下命令。
-
-~~~sh
-npm ci
-npm run demo
-~~~
-
-用支持 WebGL 的浏览器打开[本地示例](http://127.0.0.1:4173/)，在开发者控制台运行以下代码。两扇窗共用构造规则，示例只允许编辑主窗。
-
-~~~js
-const app = window.demo;
-const side = () => JSON.stringify(app.query('window-side'));
-const original = side();
-console.log(await app.discover({ query: 'personal', limit: 10 }));
-const draft = app.setMainParameters({ mainWidth: 1.5, barCount: 4 });
-if (!draft.ok) throw new Error(JSON.stringify(draft.error));
-console.log(app.context().parameters, side() === original);
-app.capture({ focusId: 'window-main' });
-~~~
-
-预期读回 `mainWidth: 1.5`、`barCount: 4` 和 `true`，表示主窗宽 1.5 米、竖棂参数为 4，副窗查询结果未变。检查页面上的主窗近景。满意时点击“采用预览”→“保存场景”→“重载并继续改”，否则点击“撤销预览”。存档位于同一浏览器、同一来源的 `localStorage`。
-
-在 [personal-model.js](examples/browser-demo/personal-model.js) 中，`model.register(engine)` 登记材质、`PersonalBlock` 和 `personalVerticalBars`，`model.scene()` 生成墙体与两扇窗。修改默认参数或构件后刷新页面即可试用。[studio.js](examples/browser-demo/studio.js) 让按钮和脚本共用带版本检查的预览、采用和读回流程。[点选、脚本与本地导出](examples/browser-demo/README.md)
+想单独验证拾取、预览、撤销、保存与重载，可打开[双窗最小测试](http://127.0.0.1:4173/examples/browser-demo/)。[操作说明](examples/browser-demo/README.md) · [自行登记构件](examples/browser-demo/personal-model.js)
 
 ## 存储测量
+
+**同一组 120 个环面结的规则阵列**，实测完整配方为 **353 B**。相对展开几何缓冲的 **8,847,360 B**，几何载荷少约 **99.996%**。相对一份索引原型加 120 组平移的 **20,160 B**，少约 **98.25%**。这是未压缩的样例对比。[复算方法与反例](docs/storage-comparison.md)
 
 安装依赖后运行 `node tools/compare-storage.js`。下表为**原始字节 / gzip 字节**，压缩级别为 9。脚本将索引表示重新展开并逐字节核对几何属性。压缩结果可能随环境变化。
 
@@ -71,7 +89,7 @@ app.capture({ focusId: 'window-main' });
 
 ## 如何选择交付方式
 
-同样要在重开后单独调整一扇窗，选择取决于希望保留哪些编辑能力。
+重开场景后还要单独调整一组构件，选择取决于希望保留哪些编辑能力。
 
 | 方式 | 可复用的内容 | 需要另行处理的部分 |
 | --- | --- | --- |

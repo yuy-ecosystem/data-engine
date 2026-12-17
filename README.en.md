@@ -4,9 +4,49 @@
 
 **Save the rules for building a world as data so different models can keep creating it.**
 
-The hard part of building complex geometry is often figuring out how dimensions, layout and shape fit together. Data Engine captures those relationships in reusable operators and stores a work as a recipe with a few named parameters. The next creator or model can pick up where the last one left off, changing tube radius, spacing or layout while keeping a proven construction method. Each reuse spreads the cost of solving the original problem.
+Data Engine stores the rules for building objects as editable data. A model can change a dimension, rebuild the geometry and inspect the result without describing every vertex.
 
-**For the same regular array of 120 torus knots**, the full recipe measured **353 B**. That is about **99.996%** less than **8,847,360 B** of expanded geometry buffers and **98.25%** less than **20,160 B** for one indexed prototype and 120 translations. These figures compare uncompressed geometry payloads for this example. [Reproduce the comparison and see a counterexample](docs/storage-comparison.md)
+## B003 · A shop in a Jiangnan canal town
+
+![The B003 shop built by DeepSeek, rendered in the original experiment](docs/b003/shop.jpg)
+
+*Original experiment: front elevation (Dec 11, 2026, left) and an earlier corner view (Dec 9, right). These are different revisions.*
+
+**DeepSeek V4.1 Flash built this shop with Data Engine.** It reused construction techniques and some component generators developed by Claude, assembled the building from drawings, rendered it and revised it after feedback. DeepSeek brought in no additional art assets and used no external modeling tools such as Blender. Photographs served only as visual references.
+
+Three bays span a 9.5 m frontage, with a shop below and living quarters above. Look closely at the eaves: the ridge of each tile run is curved, and the round end tiles and drip tiles have their own dimensions and placement. On the next building a model can reuse the tiling method and choose new spacing, overlap and projection.
+
+![Detail of the original B003 render showing construction and materials](docs/b003/detail.jpg)
+
+[Tile ends and drip tiles](docs/b003/tiles.jpg) · [Timber posts and the shop counter](docs/b003/shop-floor.jpg) · [Stairs and joists](docs/b003/stairs.jpg) · [Floorboards](docs/b003/planks.jpg)
+
+**Run the example.** From a clone of this repository, use Node.js 22 or newer:
+
+~~~sh
+npm ci
+npm run demo
+~~~
+
+Open the [local shop](http://127.0.0.1:4173/) in a WebGL browser. [Example source](examples/b003/) · [Component and assembly entry](examples/b003/model.js) · [The same experiment in Civ](https://github.com/YIncg03/yuy-civ)
+
+Select the material close-up, then switch variants to compare the lattice and eaves from the same camera. Drag to orbit, scroll to zoom and right-drag to pan. Restore the original or save a PNG at any point.
+
+**Images and reproduction.** The panels above are crops of the original DeepSeek renders, with no repainting or color grading. The lab’s brick configuration could reference Poly Haven textures bundled with the engine. This standalone port uses `brick.grey` to generate the brick surface. It needs no external art assets, platform account or model service. Materials, lighting and cameras differ from the experiment.
+
+**Five reusable components:** [carved brackets, wooden shelves, pickle jars, steelyard scales and window lattice](examples/b003/README.md).
+
+**Use a shop shelf in your own scene.** Run this in the demo page’s browser console. It builds a six-tier shelf with the original timber and assembly rules. Replace `6` with `4` and run it again to create a different, independent object.
+
+~~~js
+{
+  const THREE = await import("three");
+  const { buildB003Part } = await import("/examples/b003/model.js");
+  const { root, args } = await buildB003Part(THREE, "G58", { shelves: 6 });
+  console.log(root, args.shelves);
+}
+~~~
+
+`root` is a Three.js object you can pass to `scene.add(root)`. This snippet builds an object without changing the displayed shop.
 
 ## LLM-native programmable data storage and transformation
 
@@ -24,37 +64,15 @@ A personal model can also devise a new method and contribute the rule once teste
 
 [Data Engine](https://github.com/YIncg03/data-engine) keeps construction rules and editable works outside the model. [Civ](https://github.com/YIncg03/yuy-civ) preserves the reasons for choosing among approaches, including where each applies, failures, counterexamples, feedback and sources. Yuanyou puts this approach into practice. Users create, test and correct their work, then choose which components and lessons to share. Others can reuse them, adapt them and return feedback that improves both collections.
 
-Consider a railing with fixed endpoints and post widths. Predict that adding one evenly spaced post will reduce the largest clear gap. Add just one, then measure every gap and both endpoints. If an endpoint moved, check the placement rule before revising the method. Now try a drum loop of fixed duration. Predict that adding one evenly spaced hit will shorten the longest interval between onsets. Render a short clip and measure the intervals, including the one across the loop boundary. If a long pause remains, inspect the wraparound. The transferable skill is defining constraints, making a falsifiable prediction, running a small experiment, comparing observations and tracing errors before updating the rule. Onset detection and perceptual thresholds need audio expertise and fresh tests.
+DeepSeek initially linked the indistinct tile ends to color. Tracing the generator revealed that `darkMaterial` controlled the bed under the tiles. DeepSeek increased the end caps from 10 to 16 radial segments and moved them 15 mm outward. A reviewer could then distinguish individual round ends in a close-up. Another model can reuse the component and the diagnostic method: identify which parameter actually affects the visible feature before editing it.
 
 Both libraries run independently without Yuanyou. Optional local file exchange checks only structure and before/after differences. Civ does not call the engine. Its `--export-civ` exports only the built-in example even when given an external file. This workflow neither shares personal data automatically nor trains models.
 
-## Edit one window
-
-With Node.js 22 or later, run these commands from the repository root.
-
-~~~sh
-npm ci
-npm run demo
-~~~
-
-Open the [local demo](http://127.0.0.1:4173/) in a WebGL browser and run this in the developer console. Both windows share construction rules. The demo allows edits only to the main window.
-
-~~~js
-const app = window.demo;
-const side = () => JSON.stringify(app.query('window-side'));
-const original = side();
-console.log(await app.discover({ query: 'personal', limit: 10 }));
-const draft = app.setMainParameters({ mainWidth: 1.5, barCount: 4 });
-if (!draft.ok) throw new Error(JSON.stringify(draft.error));
-console.log(app.context().parameters, side() === original);
-app.capture({ focusId: 'window-main' });
-~~~
-
-Expect `mainWidth: 1.5`, `barCount: 4` and `true`. The main window is 1.5 m wide, its bar count parameter is 4 and the side window query is unchanged. Inspect the close-up on the page. To keep the edit, click “采用预览” (accept), “保存场景” (save), then “重载并继续改” (reload and continue). Otherwise click “撤销预览” (discard). Saves use `localStorage` in the same browser and origin.
-
-In [personal-model.js](examples/browser-demo/personal-model.js), `model.register(engine)` registers materials, `PersonalBlock` and `personalVerticalBars`. The wall and windows come from `model.scene()`. Edit the defaults or component definitions and refresh to try them. [studio.js](examples/browser-demo/studio.js) gives the controls and scripts the same version-checked preview, acceptance and reload workflow. [Picking, scripting and local export](examples/browser-demo/README.md)
+For the minimal authoring API example, open the [two-window test scene](http://127.0.0.1:4173/examples/browser-demo/). It covers picking, preview, undo, save and reload. [Guide](examples/browser-demo/README.md) · [Register a custom component](examples/browser-demo/personal-model.js)
 
 ## Storage measurements
+
+**For the same regular array of 120 torus knots**, the full recipe measured **353 B**. That is about **99.996%** less than **8,847,360 B** of expanded geometry buffers and **98.25%** less than **20,160 B** for one indexed prototype and 120 translations. These figures compare uncompressed geometry payloads for this example. [Reproduce the comparison and see a counterexample](docs/storage-comparison.md)
 
 After installing dependencies, run `node tools/compare-storage.js`. Each cell gives **raw bytes / gzip bytes** at compression level 9. The script expands the indexed representation and compares geometry attributes byte for byte. Compressed sizes may vary by environment.
 
@@ -71,7 +89,7 @@ The comparison covers content payloads only, excluding the engine, registration 
 
 ## Choosing a delivery format
 
-To reopen a scene and edit one window independently, consider which controls you need to preserve.
+To reopen a scene and edit an individual component, consider which controls you need to preserve.
 
 | Approach | What you can reuse | What the project supplies |
 | --- | --- | --- |

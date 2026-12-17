@@ -19,14 +19,20 @@ const allowedFiles = new Map([
   ['/src/vendor/recipe-build.browser.js', resolve(repositoryRoot, 'src/vendor/recipe-build.browser.js')],
   ['/src/vendor/browser-scope.js', resolve(repositoryRoot, 'src/vendor/browser-scope.js')],
   ['/node_modules/three/build/three.module.js', resolve(repositoryRoot, 'node_modules/three/build/three.module.js')],
+  ['/node_modules/three/examples/jsm/controls/OrbitControls.js', resolve(repositoryRoot, 'node_modules/three/examples/jsm/controls/OrbitControls.js')],
 ]);
-// 根路径与示例目录共用同一组静态文件，保留两种地址下的相对引用。
+// 双窗回归仍可在根页运行，两个示例的完整地址始终可用。
 for (const name of ['index.html', 'demo.js', 'style.css', 'personal-model.js', 'studio.js']) {
   const file = resolve(repositoryRoot, 'examples/browser-demo', name);
-  allowedFiles.set(name === 'index.html' ? '/' : '/' + name, file);
+  if (name !== 'index.html') allowedFiles.set('/' + name, file);
   allowedFiles.set('/examples/browser-demo/' + name, file);
 }
 allowedFiles.set('/examples/browser-demo/', resolve(repositoryRoot, 'examples/browser-demo/index.html'));
+for (const name of ['index.html', 'viewer.js', 'model.js']) {
+  allowedFiles.set('/examples/b003/' + name, resolve(repositoryRoot, 'examples/b003', name));
+}
+allowedFiles.set('/examples/b003/', allowedFiles.get('/examples/b003/index.html'));
+allowedFiles.set('/', allowedFiles.get(process.env.DEMO_ENTRY === 'personal' ? '/examples/browser-demo/' : '/examples/b003/'));
 const mimeTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],

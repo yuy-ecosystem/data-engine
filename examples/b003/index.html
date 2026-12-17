@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>B003 沿河商铺 · 数据引擎</title>
+  <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #e8e6df; color: #243d38; font: 15px/1.5 system-ui,sans-serif }
+    main { height: 100dvh; display: grid; grid-template-rows: auto 1fr auto }
+    header, footer, nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+    header, footer { justify-content: space-between; padding: 16px 4vw }
+    h1 { margin: 0; font: 600 26px/1.4 serif }
+    p { margin: 0; color: #53625e; font-size: 14px }
+    section { position: relative; min-height: 0 }
+    canvas { position: absolute; width: 100%; height: 100%; touch-action: none; cursor: grab }
+    canvas:active { cursor: grabbing }
+    button, a { font: inherit; color: inherit; border-radius: 6px; padding: 8px 12px }
+    button { background: #f8f7f3; border: 1px solid #bcbfb6; cursor: pointer }
+    button:hover, a:hover { background: white }
+    #variant { color: white; background: #275f55 }
+    button:disabled { opacity: .6; cursor: wait }
+    @media (max-width: 650px), (max-height: 500px) {
+      header, footer { padding: 8px 3vw }
+      header, footer, nav { gap: 5px }
+      h1 { font-size: 20px }
+      button, a { padding: 7px; font-size: 13px }
+      p { font-size: 12px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>沿河商铺 · B003</h1><p>DeepSeek 原作移植 · 其他模型可复用构件配方，局部改件后同角度对照。</p></div>
+      <nav><a href="/examples/b003/model.js">构件源码</a><a href="/examples/browser-demo/">双窗工作台 ↗</a></nav>
+    </header>
+    <section><canvas id="scene" aria-label="商铺模型，可拖动旋转、滚轮缩放、右键平移"></canvas></section>
+    <footer>
+      <nav aria-label="观察与修改">
+        <button disabled id="overview">整栋</button>
+        <button disabled id="detail">材质近景</button>
+        <button disabled id="variant">改换窗棂</button>
+        <button disabled id="capture">保存 PNG</button>
+      </nav>
+      <p id="status" role="status">正在构建商铺…</p>
+    </footer>
+  </main>
+  <script type="module">
+    import('/examples/b003/viewer.js').catch(error => {
+      document.querySelector('#status').textContent = '加载失败，请检查模型文件与 WebGL 支持。';
+      console.error(error);
+    });
+  </script>
+</body>
+</html>
