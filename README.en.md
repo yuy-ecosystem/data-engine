@@ -23,7 +23,7 @@ The [engine capability map](docs/capabilities.en.md) traces ten extension kinds 
 
 ## How it works
 
-- **Named parameters** let a model adjust a scale beam’s length (`rodL`) or a jar’s seal (`seal`). The runtime generates geometry from the rules.
+- **Named parameters** let a model adjust roof width (`span`) and roof pitch in degrees (`slopeDeg`). The runtime generates geometry from the rules.
 - **Extensions and composition** let applications generate geometry with primitives, compose parts with template operators and macros, and compute parameters with value operators and expression functions. Materials can use generated textures. Layered textures combine a base, a finish and aging. Applications can register trusted extensions without changing the engine core.
 - **Recipes and instances**: recipes reference generators, while scene instances keep separate IDs, recipes and transforms. Changing a shared generator affects dependent objects when rebuilt. Override parameters to edit one instance. Serialization stores recipes and references. Compatible extensions and external assets must be supplied again when loading.
 - **Reuse and feedback across models**: different models can use the same generators and recipes. A model can inspect dependencies, propose a local edit, recalculate constraints, inspect the actual render and refine the result. Running an existing rule does not require another model call.
