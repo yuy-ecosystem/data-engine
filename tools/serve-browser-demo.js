@@ -7,6 +7,9 @@ const repositoryRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const port = Number(process.env.PORT || 4173);
 const allowedFiles = new Map([
   ['/src/browser.js', resolve(repositoryRoot, 'src/browser.js')],
+  ['/src/authoring.js', resolve(repositoryRoot, 'src/authoring.js')],
+  ['/src/observation.js', resolve(repositoryRoot, 'src/observation.js')],
+  ['/src/discovery.js', resolve(repositoryRoot, 'src/discovery.js')],
   ['/src/scene.js', resolve(repositoryRoot, 'src/scene.js')],
   ['/src/serialization.js', resolve(repositoryRoot, 'src/serialization.js')],
   ['/src/runtime.js', resolve(repositoryRoot, 'src/runtime.js')],
@@ -18,11 +21,12 @@ const allowedFiles = new Map([
   ['/node_modules/three/build/three.module.js', resolve(repositoryRoot, 'node_modules/three/build/three.module.js')],
 ]);
 // 根路径与示例目录共用同一组静态文件，保留两种地址下的相对引用。
-for (const name of ['index.html', 'demo.js', 'style.css']) {
+for (const name of ['index.html', 'demo.js', 'style.css', 'personal-model.js', 'studio.js']) {
   const file = resolve(repositoryRoot, 'examples/browser-demo', name);
   allowedFiles.set(name === 'index.html' ? '/' : '/' + name, file);
   allowedFiles.set('/examples/browser-demo/' + name, file);
 }
+allowedFiles.set('/examples/browser-demo/', resolve(repositoryRoot, 'examples/browser-demo/index.html'));
 const mimeTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
@@ -69,5 +73,5 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  process.stdout.write(`数据引擎示例服务已启动 http://127.0.0.1:${port}/\n`);
+  process.stdout.write(`数据引擎示例服务已启动 http://127.0.0.1:${server.address().port}/\n`);
 });

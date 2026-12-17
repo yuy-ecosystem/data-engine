@@ -1,92 +1,92 @@
 # Data Engine
 
-[中文说明](README.md) · [English](README.en.md)
+[中文](README.md) · [English](README.en.md) · [Source](https://github.com/YIncg03/data-engine) · [Civ](https://github.com/YIncg03/yuy-civ)
 
-Data Engine is a JavaScript runtime for describing and building parameterized geometry and scenes. It keeps **asset data**—primitives, recipes, parameters, instances, and scenes—separate from **execution rules** such as operators, expression functions, and geometry builders. Extensions enter through the same registration API, so applications can add capabilities and use them while validating and building recipes.
+**Save the rules for building a world as data so different models can keep creating it.**
 
-This model gives independent developers and tool builders a stable way to edit structured assets: multiple instances can share a recipe while carrying different parameters; scene data can be serialized, reloaded, validated against the current registrations, and built again. A saved recipe preserves editable intent and structure. A one-off mesh or final export usually preserves its output without the same structured editing path. This is useful when an application or an authorized AI client needs to propose and compare parameter changes. The engine itself does not interpret prompts or decide which changes are appropriate.
+The hard part of building complex geometry is often figuring out how dimensions, layout and shape fit together. Data Engine captures those relationships in reusable operators and stores a work as a recipe with a few named parameters. The next creator or model can pick up where the last one left off, changing tube radius, spacing or layout while keeping a proven construction method. Each reuse spreads the cost of solving the original problem.
 
-## Quick start
+**For the same regular array of 120 torus knots**, the full recipe measured **353 B**. That is about **99.996%** less than **8,847,360 B** of expanded geometry buffers and **98.25%** less than **20,160 B** for one indexed prototype and 120 translations. These figures compare uncompressed geometry payloads for this example. [Reproduce the comparison and see a counterexample](docs/storage-comparison.md)
 
-Use Node.js 22 or later with npm. From the repository root:
+## LLM-native programmable data storage and transformation
+
+The design applies to any structure, change or relationship that can be described mathematically and implemented as executable rules. Data can represent, override and reconstruct it. A curve and a cross section can define geometry. Frequency and an amplitude envelope can define sound. **This repository implements the 3D workflow in Three.js**, building meshes and scenes from JSON recipes and rendering and capturing frames in a browser.
+
+LLMs work directly with named objects and explicit constraints.
+
+- **Generators capture methods.** Primitives build geometry, operators compose primitives and value operators compute parameters. Register a new JavaScript primitive or operator in your application to add a component without changing the engine core.
+- **Instances preserve differences.** A recipe references generators. Each scene object has its own ID, recipe and transform. Changing a shared rule affects dependent objects when rebuilt. Override one instance’s parameters to edit just that object.
+- **Tools provide feedback.** Even a less capable model with tools can look up components, check recipe dependencies, propose a local edit, recalculate dimensional constraints and inspect a PNG of the actual render. It can discard or correct a poor edit while the runtime generates the individual vertices.
+
+A personal model can also devise a new method and contribute the rule once tested. Stronger models can accelerate exploration. Running an existing rule requires no model call. How much reuse narrows performance gaps between models remains a question for controlled comparisons on specific tasks.
+
+## Reusing both the work and the reasoning
+
+[Data Engine](https://github.com/YIncg03/data-engine) keeps construction rules and editable works outside the model. [Civ](https://github.com/YIncg03/yuy-civ) preserves the reasons for choosing among approaches, including where each applies, failures, counterexamples, feedback and sources. Yuanyou puts this approach into practice. Users create, test and correct their work, then choose which components and lessons to share. Others can reuse them, adapt them and return feedback that improves both collections.
+
+Consider a railing with fixed endpoints and post widths. Predict that adding one evenly spaced post will reduce the largest clear gap. Add just one, then measure every gap and both endpoints. If an endpoint moved, check the placement rule before revising the method. Now try a drum loop of fixed duration. Predict that adding one evenly spaced hit will shorten the longest interval between onsets. Render a short clip and measure the intervals, including the one across the loop boundary. If a long pause remains, inspect the wraparound. The transferable skill is defining constraints, making a falsifiable prediction, running a small experiment, comparing observations and tracing errors before updating the rule. Onset detection and perceptual thresholds need audio expertise and fresh tests.
+
+Both libraries run independently without Yuanyou. Optional local file exchange checks only structure and before/after differences. Civ does not call the engine. Its `--export-civ` exports only the built-in example even when given an external file. This workflow neither shares personal data automatically nor trains models.
+
+## Edit one window
+
+With Node.js 22 or later, run these commands from the repository root.
 
 ~~~sh
 npm ci
-npm run check:notice
-npm test
+npm run demo
 ~~~
 
-The following example uses the public Node entry point to register and run a value operator, then serialize and reload an empty scene. Save it as `quickstart.mjs` in the repository root and run `node quickstart.mjs`.
+Open the [local demo](http://127.0.0.1:4173/) in a WebGL browser and run this in the developer console. Both windows share construction rules. The demo allows edits only to the main window.
 
 ~~~js
-import { createEngine, serializeScene, deserializeScene } from './src/index.js';
-
-function requireOk(result) {
-  if (!result.ok) throw new Error(JSON.stringify(result.errors ?? result.error));
-  return result;
-}
-
-const engine = createEngine();
-requireOk(engine.registerValueOperator({
-  id: 'window.spacing',
-  run: ({ spec }) => (spec.width - spec.count * spec.bar) / (spec.count + 1),
-}, 'example'));
-console.log(requireOk(engine.evaluateValue('window.spacing', {
-  width: 0.92, count: 4, bar: 0.02,
-})).value);
-
-const scene = { format: 'data-engine-scene', version: 1, objects: [] };
-requireOk(engine.assemble(scene));
-const text = serializeScene(scene);
-if (typeof text !== 'string') throw new Error(JSON.stringify(text.error));
-const loaded = requireOk(deserializeScene(text));
-requireOk(engine.assemble(loaded.scene));
-console.log(loaded.scene.format);
+const app = window.demo;
+const side = () => JSON.stringify(app.query('window-side'));
+const original = side();
+console.log(await app.discover({ query: 'personal', limit: 10 }));
+const draft = app.setMainParameters({ mainWidth: 1.5, barCount: 4 });
+if (!draft.ok) throw new Error(JSON.stringify(draft.error));
+console.log(app.context().parameters, side() === original);
+app.capture({ focusId: 'window-main' });
 ~~~
 
-It prints `0.168` and `data-engine-scene`. Scene JSON does not include JavaScript extension functions, GPU resources, or application storage. Restore required extensions after loading before validating and building recipes. This example does not register geometry primitives.
+Expect `mainWidth: 1.5`, `barCount: 4` and `true`. The main window is 1.5 m wide, its bar count parameter is 4 and the side window query is unchanged. Inspect the close-up on the page. To keep the edit, click “采用预览” (accept), “保存场景” (save), then “重载并继续改” (reload and continue). Otherwise click “撤销预览” (discard). Saves use `localStorage` in the same browser and origin.
 
-## Architecture and data flow
+In [personal-model.js](examples/browser-demo/personal-model.js), `model.register(engine)` registers materials, `PersonalBlock` and `personalVerticalBars`. The wall and windows come from `model.scene()`. Edit the defaults or component definitions and refresh to try them. [studio.js](examples/browser-demo/studio.js) gives the controls and scripts the same version-checked preview, acceptance and reload workflow. [Picking, scripting and local export](examples/browser-demo/README.md)
 
-- **Data:** a recipe declares its format and version, generator identifier, seed, budget, and root node. Nodes describe primitive geometry and composition. Scene objects point to recipes and carry instance parameters and transforms.
-- **Rules:** registered primitives build geometry; registered operators expand reusable templates; value operators and expression functions compute values. Registration owner labels support ownership checks in the registry API. They are identifiers, not a security boundary.
-- **Execution:** the engine prepares and validates a recipe, runs its builder, and can assemble scene data or construct a Three.js scene graph. The browser entry exposes a module-scoped engine instance. Each Node `createEngine()` call creates an isolated runtime.
-- **Persistence:** `serializeScene()` produces JSON text and `deserializeScene()` checks the outer scene format. Applications must restore needed extensions, validate the loaded data, and choose their own storage and migration policy.
+## Storage measurements
 
-## What the project provides
+After installing dependencies, run `node tools/compare-storage.js`. Each cell gives **raw bytes / gzip bytes** at compression level 9. The script expands the indexed representation and compares geometry attributes byte for byte. Compressed sizes may vary by environment.
 
-- A JavaScript API for registering primitives, operators, value operators, expression functions, and material-related extensions.
-- Parameter substitution, recipe validation, geometry building, scene validation and assembly, and Three.js scene construction.
-- JSON serialization and parsing for versioned scene data.
-- Node and browser module entry points, with Three.js 0.160.0 as the pinned runtime dependency.
-- An interactive local browser example served by `node tools/serve-browser-demo.js` at [http://127.0.0.1:4173/](http://127.0.0.1:4173/), after `npm ci`.
+| Example | Triangles | Recipe JSON | Expanded geometry | Indexed reuse |
+| --- | ---: | ---: | ---: | ---: |
+| 1 × 1 plane | 2 | 227 / 179 | 144 / 46 | 108 / 56 |
+| 10 × 12 torus knots | 92,160 | 353 / 249 | 8,847,360 / 714,200 | 20,160 / 12,691 |
 
-These capabilities make structured geometry available to applications that use editors, automation, or AI clients. They do not provide those applications or models.
+The small plane takes fewer bytes as a mesh. The array recipe preserves rows, columns, spacing and tube radius. Changing the radius affects the entire array. An exception for one knot costs extra bytes. A shared mesh lets you edit one translation directly. Generating the translation table from a rule could shrink that representation further.
 
-## Scope and limits
+**Historical estimate.** Assembly and appearance data for a 159,090-triangle reference building measured 62,057 B. An average of about 41.65 B per triangle across 30 assets with texture bytes excluded puts uncompressed geometry at that triangle count at roughly 6,626,099 B. The estimated ratio is about 107 to 1, or 99.06% fewer bytes for assembly and appearance. This extrapolation used historical samples, with no paired exports of the same building. The repository script reproduces only the table above.
 
-- The project does not include JEPA or another predictive world model, autonomous creation, self-evolving training, or model execution.
-- It does not train models or supply training data. Any future external memory, authorized post-training, or community feedback workflow is a platform direction, not functionality in this repository.
-- It does not claim arbitrary 3D authoring or automatic conversion of arbitrary files into editable recipes. Callers supply compatible recipes, extensions, assets, and constraints.
-- JavaScript extensions execute as code. The runtime does not sandbox untrusted extensions. Apply input limits and resource controls in the host application.
-- JSON parsing checks the outer format. Validate recipes and dependencies after loading. Applications manage persistence, extension distribution, and version migration.
-- `updateObject()` rebuilds the scene graph. The API does not promise partial geometry rebuild performance.
-- Static checks and Node tests do not establish WebGL output quality across GPUs and browsers.
+The comparison covers content payloads only, excluding the engine, registration code, textures and container overhead. The figures do not generalize to total disk usage, game size, GPU memory or meshes compressed with Draco or meshopt. Building meshes still takes runtime work. [Measurement details](docs/storage-comparison.md)
 
-## Documentation
+## Choosing a delivery format
 
-- [Architecture and data flow](docs/architecture.md)
-- [Extension guide](docs/extend/README.md)
-- [Interactive browser example](examples/browser-demo/index.html)
-- [Contribution guide](CONTRIBUTING.md)
-- [Security notes](SECURITY.md)
-- [Apache License 2.0](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md)
+To reopen a scene and edit one window independently, consider which controls you need to preserve.
 
-The English companion ships in the npm package. The repository's primary [README.md](README.md) is in Chinese and contains the same core facts.
+| Approach | What you can reuse | What the project supplies |
+| --- | --- | --- |
+| [glTF](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) | Nodes can share meshes with independent transforms for interchange. | Extra data or modeling sources to retain bar generation parameters. |
+| [Three.js InstancedMesh](https://threejs.org/docs/pages/InstancedMesh.html) | Shared geometry and materials with per-instance transforms reduce draw calls. | Custom parametric generators and a save format. |
+| [Unity Prefab](https://docs.unity3d.com/cn/6000.0/Manual/prefab-instance-inspector-reference.html) | Reusable hierarchies with instance overrides you can keep, apply or revert. | Components and scripts for construction parameters and runtime saves. |
+| [Unreal Blueprint](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprints-visual-scripting-in-unreal-engine) | Graphs encapsulate behavior and construction logic with variables exposed to instances. | Generation and persistence rules. |
+| Data Engine | Editable recipes, separate instances and transforms for rebuilding from rules. | Trusted extensions, migrations and persistence. |
 
-## Support
+## API and reconstruction
 
-- **Runtime:** Node.js 22 or later.
-- **Development checks:** the CI matrix covers Node.js 22, 24, and 26.
-- **Dependency:** Three.js 0.160.0, locked in the npm lockfile.
-- **License:** Apache License 2.0. Third-party license text is recorded in `THIRD_PARTY_NOTICES.md`.
+The [Node entry](src/index.js) `data-engine` creates an isolated instance on each `createEngine()` call. The [browser entry](src/browser.js) `data-engine/browser` returns a module-scoped shared instance. Both export `createAuthoring`, `discoverAssets`, `createObserver`, `serializeScene` and `deserializeScene`. The lockfile pins Three.js 0.160.0.
+
+Scene JSON stores recipes and references. Supply extension functions and external assets separately. Load compatible registrations before validating and rebuilding a saved scene. The engine cannot automatically recover the original recipe from an arbitrary mesh. Currently `updateObject()` rebuilds the scene graph. Extensions run in the host environment. Load only trusted code, as the `owner` label provides no permission isolation.
+
+[Architecture](docs/architecture.md) · [Authoring](docs/authoring.md) · [Discovery](docs/discovery.md) · [Frame capture and picking](docs/observation.md) · [Extensions](docs/extend/README.md) · [Security](SECURITY.md)
+
+Code is licensed under the [Apache License 2.0](LICENSE). See [third-party licenses](THIRD_PARTY_NOTICES.md), [NOTICE](NOTICE) and [trademarks](TRADEMARK.md). The license grants no rights to the Yuanyou trademark. Check your rights to use input assets, textures and extension code.

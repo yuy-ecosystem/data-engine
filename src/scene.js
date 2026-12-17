@@ -93,5 +93,5 @@ export function createScene(engine, spec, { canvas, width, height, pixelRatio = 
     renderer.dispose();
     disposed = true;
   }
-  return { ok: true, scene: graph.scene, camera, renderer, render, updateObject, resize, dispose, spec: () => structuredClone(current), objects: graph.objects };
+  return { ok: true, scene: graph.scene, camera, renderer, canvas, THREE: graph.THREE, render, updateObject, resize, dispose, spec: () => structuredClone(current), objects: graph.objects };
 }

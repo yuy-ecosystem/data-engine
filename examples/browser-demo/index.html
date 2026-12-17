@@ -1,36 +1,46 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" href="data:,">
-    <title>数据引擎示例</title>
-    <link rel="stylesheet" href="./style.css">
-    <script type="importmap">
-      {"imports":{"three":"/node_modules/three/build/three.module.js"}}
-    </script>
-    <script type="module" src="./demo.js"></script>
-  </head>
-  <body>
-    <main class="layout">
-      <section class="stage" aria-label="交互式窗墙场景 / Interactive window wall scene">
-        <canvas id="scene" aria-label="数据引擎 Three.js 场景"></canvas>
-        <div class="brand">数据引擎</div>
-      </section>
-      <aside class="panel">
-        <h1>窗墙场景 <span>Window and wall</span></h1>
-        <p>调整主窗宽度和竖棂数量，保存并读回场景 JSON。</p>
-        <p class="english">Adjust the main window, then save and reload the scene JSON.</p>
-        <label for="width">主窗宽度 / Main window width <output id="width-value"></output></label>
-        <input id="width" type="range" min="0.9" max="1.8" step="0.05" value="1.35">
-        <label for="bars">竖棂数量 / Vertical bars <output id="bars-value"></output></label>
-        <input id="bars" type="range" min="1" max="5" step="1" value="3">
-        <div class="buttons">
-          <button id="save">保存场景 / Save</button>
-          <button id="load">重新载入 / Reload</button>
-        </div>
-        <p id="status" role="status" aria-live="polite">正在构建场景 / Building scene…</p>
-      </aside>
-    </main>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>个人构件工作台 · 数据引擎</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+  <script type="module" src="./demo.js"></script>
+</head>
+<body>
+  <main class="layout">
+    <section class="stage" aria-label="个人窗墙场景">
+      <canvas id="scene" aria-label="可点选的 Three.js 场景"></canvas>
+      <div class="brand">数据引擎 <span>个人构件工作台</span></div>
+      <figure class="frame">
+        <img id="capture" alt="点击截图选中构件" hidden>
+        <figcaption id="frame-label"></figcaption>
+        <a id="download-frame" download="scene-frame.png" hidden>保存 PNG</a>
+      </figure>
+    </section>
+    <aside class="panel">
+      <p class="eyebrow">本地创作</p>
+      <h1>同一配方，两扇窗</h1>
+      <p>点选画面查看构件。调整主窗，检查预览后采用。</p>
+      <p id="selected">当前选中 window-main</p>
+      <p id="revision"></p>
+      <label for="width">主窗宽度 <output id="width-value"></output></label>
+      <input id="width" type="range" min="0.9" max="1.8" step="0.05" value="1.35">
+      <label for="bars">竖棂数量 <output id="bars-value"></output></label>
+      <input id="bars" type="range" min="1" max="5" step="1" value="3">
+      <div class="buttons"><button id="accept">采用预览</button><button id="discard" class="secondary">撤销预览</button></div>
+      <div class="buttons"><button id="overview" class="secondary">全景截图</button><button id="closeup" class="secondary">所选近景</button></div>
+      <div class="buttons"><button id="save">保存场景</button><button id="load" class="secondary">重载并继续改</button></div>
+      <details>
+        <summary>构件与脚本</summary>
+        <p>公开修改点在 <code>personal-model.js</code>，脚本入口为 <code>window.demo</code>。</p>
+        <div class="buttons"><button id="inventory" class="secondary">按需查看清单</button><button id="export" class="secondary">导出修改示例</button></div>
+        <pre id="inventory-result" aria-live="polite"></pre>
+      </details>
+      <p id="status" role="status" aria-live="polite">正在构建场景…</p>
+    </aside>
+  </main>
+</body>
 </html>

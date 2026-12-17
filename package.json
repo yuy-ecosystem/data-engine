@@ -15,6 +15,7 @@
     "./browser": "./src/browser.js"
   },
   "scripts": {
+    "demo": "node tools/serve-browser-demo.js",
     "test": "node --test",
     "check:notice": "node -e \"const read = path => require('node:fs').readFileSync(path, 'utf8').replace(/\\r\\n/g, '\\n'); const notice = read('THIRD_PARTY_NOTICES.md'); const license = read('node_modules/three/LICENSE'); require('node:assert/strict').equal(notice.split('~~~text\\n')[1]?.split('~~~\\n')[0], license)\""
   },
@@ -26,10 +27,13 @@
     "src/index.js",
     "src/index.d.ts",
     "src/browser.js",
-    "src/runtime.js",
-    "src/materials.js",
+    "src/authoring.js",
+    "src/discovery.js",
+    "src/observation.js",
     "src/scene.js",
     "src/serialization.js",
+    "src/runtime.js",
+    "src/materials.js",
     "src/vendor/*.cjs",
     "src/vendor/*.browser.js",
     "src/vendor/browser-scope.js",

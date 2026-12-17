@@ -17,5 +17,8 @@ const expressions = scope.DataEngineExpressionEvaluator;
 if (!kernel || !materials || !builder || !expressions) throw new Error('The recipe runtime modules did not initialize.');
 
 export { THREE, createScene, createSceneGraph, serializeScene, deserializeScene };
+export { createAuthoring } from './authoring.js';
+export { discoverAssets } from './discovery.js';
+export { createObserver } from './observation.js';
 const browserEngine = createEngineRuntime({ THREE, kernel, materials, builder, expressions });
 export const createEngine = () => browserEngine;

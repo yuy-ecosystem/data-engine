@@ -13,6 +13,43 @@ export type SceneObject = {
   parameters?: Record<string, unknown>;
 };
 export type SceneSpec = { format: 'data-engine-scene'; version: 1; objects: SceneObject[] };
+export type AuthoringOperation =
+  | { op: 'update'; id: string; patch: Partial<SceneObject> }
+  | { op: 'add'; id: string; object: SceneObject }
+  | { op: 'remove'; id: string };
+export type AuthoringFailure = { ok: false; error?: { code: string; [key: string]: unknown }; errors?: EngineError[] };
+export type Authoring = {
+  context(): { revision: number; brief: string; objects: Array<Pick<SceneObject, 'id' | 'recipe' | 'position' | 'rotation' | 'scale'>>; impact: { objectCount: number; objectIds: string[] }; pendingTargets: string[]; hasPreview: boolean };
+  query(id: string): SceneObject | { ok: false; error: { code: string; id: string } };
+  preview(input: { revision: number; ops: AuthoringOperation[] }): AuthoringFailure | { ok: true; revision: number; preview: SceneSpec; targets: string[] };
+  accept(input: { revision: number }): AuthoringFailure | { ok: true; revision: number; spec: SceneSpec };
+  discard(input: { revision: number }): AuthoringFailure | { ok: true; revision: number; spec: SceneSpec };
+  undo(input: { revision: number }): AuthoringFailure | { ok: true; revision: number; spec: SceneSpec };
+  snapshot(): SceneSpec;
+};
+export type DiscoveryItem = { id: string; kind: 'object' | 'material' | 'primitive' | 'operator' | 'valueOperator'; [key: string]: unknown };
+export type DiscoveryResult = { ok: true; items: DiscoveryItem[]; total: number; truncated: boolean } | { ok: false; error: EngineError };
+export type ObserverFrame = { ok: true; frameRef: string; image: string; width: number; height: number; revision: string | number; focusId?: string };
+export type ObserverPick = { ok: true; frameRef: string; revision: string | number; objectId: string | null; point: [number, number, number]; distance: number; faceIndex: number; materialIndex: number } | { ok: false; error: { code: string; [key: string]: unknown } };
+export type Observer = {
+  capture(input: { revision: string | number; focusId?: string }): ObserverFrame | { ok: false; error: { code: string; [key: string]: unknown } };
+  pick(input: { frameRef: string; x: number; y: number; revision: string | number }): ObserverPick;
+  dispose(): void;
+};
+export type SceneActionResult = { ok: true } | { ok: false; error: EngineError };
+export type SceneView = {
+  scene: Three.Scene;
+  camera: Three.Camera;
+  renderer: Three.WebGLRenderer;
+  canvas: HTMLCanvasElement;
+  THREE: typeof Three;
+  objects: Map<string, Three.Group>;
+  render(): SceneActionResult;
+  updateObject(id: string, patch: Partial<SceneObject>): Result<{ scene: SceneSpec }>;
+  resize(width: number, height: number): { ok: true };
+  dispose(): void;
+  spec(): SceneSpec;
+};
 
 export declare const THREE: typeof Three;
 export declare function createEngine(): {
@@ -39,6 +76,9 @@ export declare function createEngine(): {
   assemble(spec: SceneSpec): Result<{ scene: SceneSpec }>;
 };
 export declare function createSceneGraph(engine: ReturnType<typeof createEngine>, scene: SceneSpec, options?: object): Result<{ scene: Three.Scene; objects: Map<string, Three.Group>; THREE: typeof Three }>;
-export declare function createScene(engine: ReturnType<typeof createEngine>, scene: SceneSpec, options: { canvas: HTMLCanvasElement; width?: number; height?: number }): Result<Record<string, unknown>>;
+export declare function createScene(engine: ReturnType<typeof createEngine>, scene: SceneSpec, options: { canvas: HTMLCanvasElement; width?: number; height?: number; pixelRatio?: number; [key: string]: unknown }): Result<SceneView>;
 export declare function serializeScene(scene: SceneSpec): string | { ok: false; error: EngineError };
 export declare function deserializeScene(input: string | SceneSpec): Result<{ scene: SceneSpec }>;
+export declare function createAuthoring(engine: ReturnType<typeof createEngine>, spec: SceneSpec, options?: { brief?: string }): Authoring;
+export declare function discoverAssets(engine: ReturnType<typeof createEngine>, spec: SceneSpec, options?: { query?: string; kind?: DiscoveryItem['kind']; limit?: number }): DiscoveryResult;
+export declare function createObserver(view: SceneView): Observer;

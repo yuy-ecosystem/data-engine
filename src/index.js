@@ -46,3 +46,6 @@ export { THREE };
 export const createEngine = createIsolatedRuntime;
 export { createScene, createSceneGraph } from './scene.js';
 export { serializeScene, deserializeScene } from './serialization.js';
+export { createAuthoring } from './authoring.js';
+export { discoverAssets } from './discovery.js';
+export { createObserver } from './observation.js';
