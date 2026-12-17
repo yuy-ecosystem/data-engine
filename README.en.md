@@ -2,9 +2,11 @@
 
 [中文](README.md) · [English](README.en.md) · [Source](https://github.com/YIncg03/data-engine) · [Civ](https://github.com/YIncg03/yuy-civ)
 
-**Data Engine is a programmable storage and transformation toolkit for LLMs.** JSON recipes describe how objects are built and assembled. A model can edit named parameters, let the engine rebuild geometry and materials, and inspect a render before revising the design.
+**Data Engine is a storage and construction system designed for large language models.** It stores how an object is made, how the parts fit and what can change in a recipe that people and models can edit. A runtime turns the recipe into something you can see and interact with.
 
-Use it in Three.js applications where scenes need to remain editable and generators can be shared across models. The broader aim is to encode mathematically describable structures and transformations as executable rules. This repository implements 3D construction, browser rendering and editing.
+Imagine asking your AI to turn a shop into a tea room, keep the woodwork and leave room for a wheelchair. With the original recipe, it can identify individual tables and aisles, reuse the timber finish and joinery, change the layout and inspect the entrance again. A different model can pick up the same shop, with its dimensions, materials and assembly relationships intact.
+
+**The design goal is to express any mathematically describable structure, relationship or change as a construction rule.** This repository starts with a working 3D implementation: JSON recipes, JavaScript extensions and Three.js rendering. A personal model can author a part, assemble it, inspect the render and revise it without a YUY account or service.
 
 ## Quickstart
 
@@ -24,7 +26,11 @@ Then open `http://127.0.0.1:4173/` in a WebGL-capable browser. The repository ex
 - **Recipes and instances**: recipes reference generators, while scene instances keep separate IDs, recipes and transforms. Changing a shared generator affects dependent objects when rebuilt. Override parameters to edit one instance. Serialization stores recipes and references. Compatible extensions and external assets must be supplied again when loading.
 - **Reuse and feedback across models**: different models can use the same generators and recipes. A model can inspect dependencies, propose a local edit, recalculate constraints, inspect the actual render and refine the result. Running an existing rule does not require another model call.
 
-One model can write a generator that another model reuses without deriving the geometry again. When a shelving unit goes from four tiers to six, the generator lays out the boards and the model can check whether the goods still fit. [Civ](https://github.com/YIncg03/yuy-civ) can record the conditions, checks and corrections behind such decisions. Yuanyou uses both for collaborative creation. Each repository runs independently.
+## Why keep the construction process?
+
+An editor driven by a model can also make a change. The difference is **what the next author receives**. The saved recipe is itself input that another model can read, compare, combine and edit locally. Generators expand repetitive detail. If a technique is missing, a developer can register a primitive or operator for later authors to use. Rebuilding a work requires its references, compatible generators and any necessary assets as well as the recipe.
+
+A hundred shops can share one joinery system. Running an existing generator consumes no model tokens. New design work, inference, rendering and distribution still cost resources. Reuse lets users spend more of their budget on what is new. The comparison below also shows when storing the result directly is cheaper.
 
 ## Reproducible storage comparison
 
@@ -47,6 +53,25 @@ Choose based on what you need to preserve and edit. glTF supports interchange of
 - [Unreal Engine Blueprints](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprints-visual-scripting-in-unreal-engine)
 
 **Working example** · [B003 shop: full render, material close-ups and five reusable components](examples/b003/README.md)
+
+## How language and world models can work on the same object
+
+YUY aims to let people get work done with a personal AI in a world where they also play, create and build lasting relationships. They can edit a work themselves, delegate it or switch models partway through. For that to work, participants need to refer to **the same version, object and action**.
+
+Consider the entrance to the tea room:
+
+| Role | Question | Basis |
+|---|---|---|
+| Language model | What does “easy to enter” mean? Move a table, rotate it or reduce seating? | User intent, constraints and alternative actions |
+| Data Engine and domain rules | Which table moves? How wide is the resulting aisle? | Object identifiers, dimensions, transforms and checkable constraints |
+| World model research | Where might customers and servers get in each other's way under different layouts? | Predict a future representation given the state and action, then compare with observations |
+| Decision and verification | Which trade-off fits the user? What actually changed? | Authorization, execution, measured clearances, images and observed use |
+
+The explicit recipe is editable. A learned latent representation could help anticipate change. Actions and verifiable outcomes connect them. Measure clearance directly; keep a congestion forecast separate from evidence of people using the space. The action-conditioned prediction idea draws on [V-JEPA 2-AC](https://arxiv.org/abs/2506.09985).
+
+This repository provides construction, editing and observation. YUY separately implements state recording, shadow predictions and result readback. Its built-in strategy is marked untrained. Foot traffic prediction is a research example; neither repository ships a trained world model.
+
+[**Civ**](https://github.com/YIncg03/yuy-civ) can pass on why a change was chosen, where it fails and how to test it. Authors can share methods under a license. Others can contribute counterexamples and improvements. Data Engine preserves work others can build on; Civ preserves methods others can test.
 
 ## API and limits
 
