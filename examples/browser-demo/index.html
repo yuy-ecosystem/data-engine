@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>数据引擎示例</title>
+    <link rel="stylesheet" href="./style.css">
+    <script type="importmap">
+      {"imports":{"three":"/node_modules/three/build/three.module.js"}}
+    </script>
+    <script type="module" src="./demo.js"></script>
+  </head>
+  <body>
+    <main class="layout">
+      <section class="stage" aria-label="交互式窗墙场景 / Interactive window wall scene">
+        <canvas id="scene" aria-label="数据引擎 Three.js 场景"></canvas>
+        <div class="brand">数据引擎</div>
+      </section>
+      <aside class="panel">
+        <h1>窗墙场景 <span>Window and wall</span></h1>
+        <p>调整主窗宽度和竖棂数量，保存并读回场景 JSON。</p>
+        <p class="english">Adjust the main window, then save and reload the scene JSON.</p>
+        <label for="width">主窗宽度 / Main window width <output id="width-value"></output></label>
+        <input id="width" type="range" min="0.9" max="1.8" step="0.05" value="1.35">
+        <label for="bars">竖棂数量 / Vertical bars <output id="bars-value"></output></label>
+        <input id="bars" type="range" min="1" max="5" step="1" value="3">
+        <div class="buttons">
+          <button id="save">保存场景 / Save</button>
+          <button id="load">重新载入 / Reload</button>
+        </div>
+        <p id="status" role="status" aria-live="polite">正在构建场景 / Building scene…</p>
+      </aside>
+    </main>
+  </body>
+</html>

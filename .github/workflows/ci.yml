@@ -1,0 +1,30 @@
+name: 数据引擎检查
+
+'on': [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run check:notice
+      - name: 检查浏览器示例与静态服务语法
+        run: |
+          node --check examples/browser-demo/demo.js
+          node --check tools/serve-browser-demo.js
+          node --check src/browser.js
+      - run: npm test

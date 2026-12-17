@@ -1,0 +1,42 @@
+{
+  "name": "data-engine",
+  "version": "0.1.0",
+  "description": "数据引擎 · Parametric geometry and scene recipes for Three.js",
+  "type": "module",
+  "private": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./browser": "./src/browser.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check:notice": "node -e \"const read = path => require('node:fs').readFileSync(path, 'utf8').replace(/\\r\\n/g, '\\n'); const notice = read('THIRD_PARTY_NOTICES.md'); const license = read('node_modules/three/LICENSE'); require('node:assert/strict').equal(notice.split('~~~text\\n')[1]?.split('~~~\\n')[0], license)\""
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "license": "Apache-2.0",
+  "files": [
+    "src/index.js",
+    "src/index.d.ts",
+    "src/browser.js",
+    "src/runtime.js",
+    "src/materials.js",
+    "src/scene.js",
+    "src/serialization.js",
+    "src/vendor/*.cjs",
+    "src/vendor/*.browser.js",
+    "src/vendor/browser-scope.js",
+    "README.en.md",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "TRADEMARK.md"
+  ]
+}
