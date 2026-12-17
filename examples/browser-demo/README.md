@@ -1,4 +1,6 @@
-# 本地个人构件示例
+# 浏览器接口回归夹具
+
+公开案例见 [B003 整栋商铺与材质近景](../b003/README.md)。本目录保留旧版接口回归所需的文件和维护说明。
 
 ## 启动
 
@@ -11,7 +13,7 @@ node tools/serve-browser-demo.js
 
 浏览器打开 `http://127.0.0.1:4173/examples/browser-demo/` 进入双窗测试。根路径默认展示 B003 沿河商铺。服务仅绑定 `127.0.0.1`，默认端口 4173，可用 `PORT` 环境变量覆盖。
 
-## 个人模型的公开修改点
+## 测试输入
 
 编辑 `examples/browser-demo/personal-model.js` 并刷新页面。这个普通 JS 文件集中承载个人材质、图元、算子、场景和可编辑参数，无需修改内核。
 
@@ -20,7 +22,7 @@ node tools/serve-browser-demo.js
 - `model.scene({ mainWidth, barCount })` 用同一个 `makeWindow` 配方创建 `window-main` 和 `window-side` 两个实例。主窗参数可变，副窗保持独立。
 - `model.parameters(spec)` 从当前配方读回可编辑值，`model.validateParameters(params)` 限定公开参数范围。改用其他参数时同步修改这两处及页面控件。
 
-示例内容全部由本文件构建，不包含产品代码和私有素材。这里只定义公开仓库的窗墙示例，不要求接入任何外部场景系统。
+测试输入只使用仓库文件。
 
 ## 换成自己写的竖棂
 

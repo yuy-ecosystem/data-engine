@@ -1,5 +1,7 @@
 # B003 沿河商铺与可复用选件
 
+[浏览器整栋](assets/overview.png) · [改件前材质近景](assets/detail-before.png) · [完整模型](model.js) · [引擎能力地图](../../docs/capabilities.md)
+
 ## 实验与公开移植
 
 ![DeepSeek 实验原始渲染：左为 2026 年 12 月 11 日正面，右为 12 月 9 日较早的转角版本](../../docs/b003/shop.jpg)
@@ -30,6 +32,10 @@ DeepSeek V4.1 Flash 使用数据引擎搭建这栋酱园。它复用了 Claude �
 
 共同原因能解释三栋建筑的变化，也带来几何开销。切角值不值得，仍须看轮廓、高光和运行表现。实验室按值删掉 `sharp`，不能区分系统补值与作者明确选择的尖角。这里的[独立移植](model.js)在补值前只包装未指定边型的盒体。移植整栋为 457,824 个三角面，比实验室多 2,020 个，不是逐网格复刻。
 
+**公开版保留历史网格。** 上述 300 面来自接入几何扩展的实验室单位盒。当前示例未接入可选的外部 `RoundedBoxGeometry` 构造器，两件 G15 方柱础的底盒虽写了 `edge: 'chamfer'`，仍各为 12 面直边盒。它们也不走缺省的 2 毫米切角。
+
+`buildB003()` 只返回 `{ root }`，不转发 `legacy-box-chamfer`。构建自己的配方时，可从 `engine.buildRecipe(recipe)` 成功结果的 `warnings` 或 `validation.warnings` 查看警告和节点路径。需要实体圆角时，参见 [`edge: 'round'` 和 `RoundedBoxGeometry` 示例](../../docs/capabilities.md#box-edges)。
+
 ## 怎么决定改几何、材质还是装配
 
 - **轮廓不清，先定位构件。** 檐口原先被归因于 `darkMaterial`。它只控制卧瓦底板，瓦当和滴水引用的是 `TILE` 材质。经反馈，瓦当圆周分段从 10 增至 16，半径系数从 0.40 调到 0.42，位置前移 15 毫米。看[檐口近景](../../docs/b003/tiles.jpg)时，分开判断圆形轮廓和瓦色。
@@ -52,25 +58,27 @@ DeepSeek V4.1 Flash 使用数据引擎搭建这栋酱园。它复用了 Claude �
 
 ### 用当前示例复验一次
 
-在示例页控制台执行下列代码。预期输出 `shelves: 4`、`geometryChanged: true`，并且每件有两个直接子网格。它检查的是公开版 G58 的参数确实改变几何，不代表实验室货架尺寸或视觉验收。
+在示例页控制台执行下列代码，检查整栋的分组、贴图与独立选件。取自同一装配组的两个酱菜坛只改变封口和缺口参数。这里只检查几何，画面对照使用下方浏览器入口。
 
 ```js
 {
   const THREE = await import('three');
-  const { buildB003Part } = await import('/examples/b003/model.js');
-  const four = await buildB003Part(THREE, 'G58', { shelves: 4 });
-  const six = await buildB003Part(THREE, 'G58', { shelves: 6 });
+  const { buildB003, buildB003Part } = await import('/examples/b003/model.js');
+  const shop = await buildB003(THREE);
+  const jars = shop.root.getObjectByName('shop-goods-jars');
+  const before = await buildB003Part(THREE, 'G101');
+  const after = await buildB003Part(THREE, 'G101', { seal: 3, chip: 1 });
   const signature = root => root.children.map(mesh =>
     Array.from(mesh.geometry.attributes.position.array).join(',')).join('|');
   console.log({
-    shelves: four.args.shelves,
-    childMeshes: four.root.children.length,
-    geometryChanged: signature(four.root) !== signature(six.root),
+    groups: shop.root.children.length,
+    mapped: jars.children.some(mesh => mesh.material.map?.isDataTexture),
+    geometryChanged: signature(before.root) !== signature(after.root),
   });
 }
 ```
 
-仓库内还可运行 `node --test test/b003-model.test.js`，检查独立选件参数变化、纹理通道和整栋三角计数。
+预期得到 `groups: 45`、`mapped: true` 和 `geometryChanged: true`。仓库内还可运行 `node --test test/b003-model.test.js`，检查独立选件参数变化、纹理通道和整栋三角计数。
 
 ## 运行示例
 
@@ -83,30 +91,18 @@ npm run demo
 
 在支持 WebGL 的浏览器打开 `http://127.0.0.1:4173/`。选择材质近景，再切换窗棂版本，可从同一机位比较窗棂和檐口。拖动旋转、滚轮缩放、右键平移。可恢复原件或保存 PNG。
 
-## 在自己的场景中生成构件
-
-在示例页面的开发者控制台运行下列代码。它按商铺的木料和装配规则单独生成六层货架。将 `6` 改为 `4` 后再次执行，会创建另一件独立对象。
-
-```js
-{
-  const THREE = await import('three');
-  const { buildB003Part } = await import('/examples/b003/model.js');
-  const { root, args } = await buildB003Part(THREE, 'G58', { shelves: 6 });
-  console.log(root, args.shelves);
-}
-```
-
-`root` 是可传给 `scene.add(root)` 的 Three.js 对象。此代码只创建对象，不会修改页面中显示的商铺。
+首页两张 PNG 来自公开版 [WebGL 回归脚本](../../tools/b003-browser.mjs)。按[工作流](../../.github/workflows/ci.yml)准备 Playwright 和 Chromium 后，在根目录运行 `node tools/b003-browser.mjs`。取默认输出目录 `work/b003-evidence/` 的 `overview.png` 和 `detail-before.png`，保留原分辨率和改件前机位。脚本使用 SwiftShader，浏览器版本和渲染环境可能影响像素。
 
 ## 五种独立选件
 
-公开版保留 34 种构件的参数与算子树，整栋按 45 组、126 次调用装配。以下选件可脱离整栋单独构建，默认尺寸取自商铺中的首个实例并移除装配位姿。长度以米计。
+以下模块代码以本目录为基准。公开版保留 34 种构件的参数与算子树，整栋按 45 组、126 次调用装配。以下选件可脱离整栋单独构建，默认尺寸取自商铺中的首个实例并移除装配位姿。长度以米计。
 
 ```js
 import * as THREE from 'three';
 import { buildB003, buildB003Part } from './model.js';
 
-const shelf = await buildB003Part(THREE, 'G58', { shelves: 6 });
+const bracket = await buildB003Part(THREE, 'G52', { arms: 1 });
+const scale = await buildB003Part(THREE, 'G105', { rodL: 0.72 });
 const shop = await buildB003(THREE);
 const changed = await buildB003(THREE, { variant: true });
 ```

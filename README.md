@@ -17,12 +17,14 @@ npm ci
 npm run demo
 ```
 
-随后在支持 WebGL 的浏览器打开 `http://127.0.0.1:4173/`。可切换近景、修改构件并保存 PNG。
+在支持 WebGL 的浏览器打开 `http://127.0.0.1:4173/`。从 B003 整栋商铺切换到材质近景，在同一机位改换窗棂、恢复原件或保存 PNG。
+
+[引擎能力地图](docs/capabilities.md) 说明 10 类扩展如何进入配方、构建和渲染，以及宿主如何定位对象、修改参数、保存与读回。
 
 ## 工作方式
 
-- **命名参数**：模型修改 `shelves: 6` 这类有含义的参数，运行时按规则生成细节，不必逐顶点描述几何。
-- **原语、算子和值算子**：原语生成基础构件，算子组合原语，值算子计算尺寸等参数。应用可以登记可信的 JavaScript 扩展，无需修改引擎核心。
+- **命名参数**让模型用杆秤的杆长 `rodL`、酱菜坛的封口形式 `seal` 等参数调整构件，运行时按规则生成几何。
+- **扩展与组合**：原语生成几何，模板算子与宏组合构件，值算子与表达式函数计算参数。材质引用可生成的纹理，分层纹理把基底、做法和做旧组合起来。应用可登记可信扩展，无需修改引擎核心。
 - **配方与实例**：配方引用生成器，场景实例分别保存 ID、配方和变换。修改共享生成规则会影响依赖它的重建结果；只改一个实例时可覆写其参数。序列化保存配方与引用，读回前需重新提供兼容的扩展和外部资产。
 - **跨模型复用与反馈**：不同模型可使用同一生成器和配方。模型可以检查依赖、提出局部修改、复算约束，再检查实际渲染图并继续调整。已有规则的执行不需要再次调用模型。
 
@@ -52,7 +54,11 @@ npm run demo
 - [Unity Prefab](https://docs.unity3d.com/cn/6000.0/Manual/prefab-instance-inspector-reference.html)
 - [Unreal Engine Blueprints](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprints-visual-scripting-in-unreal-engine)
 
-**可运行案例** · [B003 沿河商铺：整栋渲染、材质近景与五种独立构件](examples/b003/README.md)
+**可运行案例** · [B003 沿河商铺：整栋渲染、材质近景与五种独立构件](examples/b003/README.md) · [完整模型](examples/b003/model.js)
+
+| 浏览器整栋渲染 | 原版窗棂、木纹与瓦面 |
+| --- | --- |
+| ![B003 浏览器整栋渲染](examples/b003/assets/overview.png) | ![B003 原版窗棂、木纹与瓦面](examples/b003/assets/detail-before.png) |
 
 ## 从语言到世界：同一件作品怎样连接两类模型
 

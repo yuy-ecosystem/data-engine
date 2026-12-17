@@ -1464,7 +1464,7 @@ const window = undefined;
         var q = new THREE.Quaternion();
         if (type === 'scatter' && at[3]) q.setFromEuler(new THREE.Euler(0, at[3], 0));
         var scv = type === 'scatter' ? (at[4] || 1) : 1;
-        m.compose(new THREE.Vector3(at[0], 0, at[2]), q, new THREE.Vector3(scv, scv, scv));
+        m.compose(new THREE.Vector3(at[0], at[1], at[2]), q, new THREE.Vector3(scv, scv, scv));
         for (var k = 0; k < first.parts.length; k++) {
           var cg = first.parts[k].geometry.clone();
           cg.applyMatrix4(m);
@@ -1568,7 +1568,8 @@ const window = undefined;
   function inWorkerScope() { return typeof root.importScripts === 'function' && typeof root.document === 'undefined'; }
   function texturesWanted(opts) { return !(opts && opts.textures === false) && !inWorkerScope(); }
   function textureDefOf(materials, token) {
-    var d = isObj(materials) && own(materials, token) && isObj(materials[token]) ? materials[token] : null;
+    var Mt = MAT();
+    var d = Mt && typeof Mt.resolve === 'function' ? Mt.resolve(token, materials) : null;
     if (!d || !isObj(d.texture)) return null;
     if (d.texture.bundled !== undefined) return null;
     return d.texture;
@@ -2147,7 +2148,8 @@ const window = undefined;
     configureTexture(THREE, tex, repeat); applyTexRot(tex, texRotOf(def));
     if (isData && THREE.NoColorSpace !== undefined) tex.colorSpace = THREE.NoColorSpace;
     tex.name = 'recipe-tex:asset:' + hash.slice(0, 12) + (isData ? ':' + fld : '');
-    tex.userData = { jzState: 'loading', jzWaiting: [] };
+    var resolveReady;
+    tex.userData = { jzState: 'loading', jzWaiting: [], jzReady: new Promise(function (resolve) { resolveReady = resolve; }) };
     var img = new root.Image();
     img.onload = function () {
       var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, image = img;
@@ -2163,6 +2165,7 @@ const window = undefined;
           tex.userData.jzState = 'failed'; tex.userData.jzWhy = '图超过 ' + L.assetDim + ' 像素且缩不了：' + String((eS && eS.message) || eS);
           (tex.userData.jzWaiting || []).forEach(function (wt) { if (wt.mat.userData && wt.mat.userData.jzTexture) { wt.mat.userData.jzTexture.state = 'failed'; wt.mat.userData.jzTexture.why = tex.userData.jzWhy; } });
           tex.userData.jzWaiting = [];
+          resolveReady({ ok: false, code: 'texture-asset-decode', why: tex.userData.jzWhy });
           return;
         }
       }
@@ -2172,11 +2175,13 @@ const window = undefined;
       var waiting = tex.userData.jzWaiting || [];
       tex.userData.jzWaiting = [];
       waiting.forEach(function (wt) { wt.bind(); });
+      resolveReady({ ok: true });
     };
     img.onerror = function () {
       tex.userData.jzState = 'failed'; tex.userData.jzWhy = '图片解码失败（hash=' + hash + '）';
       (tex.userData.jzWaiting || []).forEach(function (wt) { if (wt.mat.userData && wt.mat.userData.jzTexture) { wt.mat.userData.jzTexture.state = 'failed'; wt.mat.userData.jzTexture.why = tex.userData.jzWhy; } });
       tex.userData.jzWaiting = [];
+      resolveReady({ ok: false, code: 'texture-asset-decode', why: tex.userData.jzWhy });
       try { if (root.console && root.console.warn) root.console.warn('[recipe-texture] ' + tex.userData.jzWhy + ' —— 保持纯色'); } catch (eW) { }
     };
     img.src = src;
@@ -2220,10 +2225,11 @@ const window = undefined;
       var explicit = isObj(materials) && isObj(materials[token]) && typeof materials[token].color === 'string';
 
       var tint = typeof def.tint === 'string' && /^#[0-9a-f]{6}$/i.test(def.tint) ? def.tint : (explicit ? materials[token].color : '#ffffff');
-      material.userData.jzTexture = { source: 'asset', hash: report.hash, state: 'loading', tint: tint };
+      material.userData.jzTexture = { source: 'asset', hash: report.hash, state: 'loading', tint: tint, ready: res.texture.userData.jzReady };
       bindWhenReady(res.texture, material, tint);
       detileOn(material, def, Mt, THREE, report);
       report.applied = true; report.pending = material.userData.jzTexture.state !== 'ready';
+      var textureReady = [res.texture.userData.jzReady.then(function (result) { return result.ok ? result : { ...result, channel: 'map' }; })];
       if (res.info) { report.name = res.info.name; report.author = res.info.author; report.license = res.info.license; }
 
       var AUX = [['normalAsset', 'normalMap'], ['roughAsset', 'roughnessMap'], ['aoAsset', 'aoMap']];
@@ -2232,8 +2238,13 @@ const window = undefined;
       AUX.forEach(function (pair) {
         if (def[pair[0]] === undefined) return;
         var got = assetTexture(THREE, def, opts, pair[0]);
-        if (!got.ok) { chs[pair[1]] = 'failed:' + got.code; return; }
-        var t = got.texture, prop = pair[1];
+        if (!got.ok) {
+          chs[pair[1]] = 'failed:' + got.code;
+          textureReady.push(Promise.resolve({ ok: false, code: got.code, why: got.why, channel: pair[1] }));
+          return;
+        }
+        var t = got.texture, prop = pair[1], channel = pair[1];
+        textureReady.push(t.userData.jzReady.then(function (result) { return result.ok ? result : { ...result, channel: channel }; }));
 
         var recState = 'loading', rec = {};
         Object.defineProperty(rec, 'state', { enumerable: true, get: function () { return recState; }, set: function (v) { recState = v; if (v === 'failed' && chs[prop] === 'loading') chs[prop] = 'failed:' + ((t.userData && t.userData.jzWhy) || 'decode'); } });
@@ -2250,6 +2261,9 @@ const window = undefined;
         else (ud2.jzWaiting || (ud2.jzWaiting = [])).push({ bind: bindAux, mat: { userData: { jzTexture: rec } } });
       });
       report.channels = chs;
+      material.userData.jzTexture.ready = Promise.all(textureReady).then(function (results) {
+        return results.find(function (result) { return !result.ok; }) || { ok: true };
+      });
       return report;
     }
 

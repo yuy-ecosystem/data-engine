@@ -50,5 +50,21 @@ for (const [entry, create] of [['Node', createEngine], ['浏览器模块', creat
     assert.equal(local.map.image.width, 64);
     assert.equal(build(recipe.materials).map, first.map);
     assert.equal(calls, 3);
+
+    const registeredToken = 'registered-tile';
+    assert.equal(engine.registerMaterial({ id: registeredToken, color: '#abcdef', texture }, 'texture-test').ok, true);
+    t.after(() => engine.unregister('material', registeredToken, 'texture-test'));
+    const registeredRecipe = {
+      ...recipe,
+      root: { ...recipe.root, material: registeredToken },
+    };
+    const registered = engine.buildRecipe(registeredRecipe);
+    assert.equal(registered.ok, true, JSON.stringify(registered.errors));
+    assert.deepEqual(registered.textureErrors, []);
+    assert.ok(registered.meshes[0].material.map instanceof engine.THREE.DataTexture);
+    assert.equal(registered.meshes[0].textureReport.applied, true);
+    t.after(() => {
+      for (const mesh of registered.meshes) { mesh.geometry.dispose(); mesh.material.dispose(); }
+    });
   });
 }

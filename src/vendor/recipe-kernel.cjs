@@ -58,7 +58,9 @@
         if (cs) return 4 * (cs[0] * cs[1] + cs[1] * cs[2] + cs[0] * cs[2]);
 
         var eid = str(p.edge), ep = EDGES[eid];
-        if (ep && ep.kind === RECIPE_TYPE.ROUNDED) { var s = 2 * 2 + 1; return 12 * s * s; }
+        if (ep && ep.kind === RECIPE_TYPE.ROUNDED && !legacyChamfer(ep, root.DataEngineGeometryUtils)) {
+          return LEAF_SPECS.RoundedBoxGeometry.triangles({ segments: 2 });
+        }
         if (!eid) return 44;
         return 4 * (p.widthSegments * p.heightSegments + p.heightSegments * p.depthSegments + p.widthSegments * p.depthSegments);
       },
@@ -645,6 +647,65 @@
     return creaseNormals(THREE, g, CREASE_DEG);
   }
   var DEFAULT_EDGE_ID = 'chamfer', DEFAULT_EDGE_SIZE = 0.002;
+  // v1 的内置 chamfer 依赖可选几何库。缺库时保留原网格，并在校验结果中说明。
+  function legacyChamfer(ep, G) {
+    return ep.id === 'chamfer' && ep.owner === 'builtin' && !(G && typeof G.RoundedBoxGeometry === 'function');
+  }
+  function roundedBoxGeometry(THREE, p, G) {
+    if (G && typeof G.RoundedBoxGeometry === 'function') return new G.RoundedBoxGeometry(p.width, p.height, p.depth, p.segments, p.radius);
+    var half = [p.width / 2, p.height / 2, p.depth / 2];
+    var radius = Math.max(0, Math.min(p.radius, half[0], half[1], half[2]));
+    var core = half.map(function (value) { return Math.max(0, value - radius); });
+    var segments = Math.max(1, Math.round(p.segments));
+    var steps = segments * 2 + 1;
+    var positions = [], normals = [], uvs = [], indices = [];
+    // 两侧各分 segments 段，中间跨过平面。所有相邻面共用相同的切点。
+    function sample(axis, i) {
+      var h = half[axis], c = core[axis];
+      if (i === 0) return -h;
+      if (i === steps) return h;
+      if (radius === 0) return h * (2 * i / steps - 1);
+      // 半径达到半边长时两个切点重合，保留中点，将多出的一段分到正半轴。
+      if (c <= h * 1e-6) return h * (i - segments) / (i <= segments ? segments : segments + 1);
+      // 投影后仍要能用 Float32 区分相邻点。只拉开采样间距，投影半径不变。
+      var step = Math.max(radius / segments, h * 1e-6);
+      return i <= segments ? -h + step * i : h - step * (steps - i);
+    }
+    function vertex(point, axis, sign, uAxis, vAxis) {
+      var clamped = point.map(function (value, index) { return Math.max(-core[index], Math.min(core[index], value)); });
+      var delta = point.map(function (value, index) { return value - clamped[index]; });
+      var length = Math.hypot(delta[0], delta[1], delta[2]);
+      var normal = length > 1e-12 ? delta.map(function (value) { return value / length; }) : [0, 0, 0];
+      if (length > 1e-12) point = clamped.map(function (value, index) { return value + normal[index] * radius; });
+      else normal[axis] = sign;
+      positions.push(point[0], point[1], point[2]);
+      normals.push(normal[0], normal[1], normal[2]);
+      uvs.push(sign * point[uAxis], point[vAxis]);
+    }
+    for (var axis = 0; axis < 3; axis++) for (var side = -1; side <= 1; side += 2) {
+      var uAxis = (axis + 1) % 3, vAxis = (axis + 2) % 3, start = positions.length / 3;
+      for (var y = 0; y <= steps; y++) for (var x = 0; x <= steps; x++) {
+        var point = [0, 0, 0];
+        point[axis] = side * half[axis];
+        point[uAxis] = sample(uAxis, x);
+        point[vAxis] = sample(vAxis, y);
+        vertex(point, axis, side, uAxis, vAxis);
+      }
+      for (var row = 0; row < steps; row++) for (var col = 0; col < steps; col++) {
+        var a = start + row * (steps + 1) + col;
+        var b = a + 1, d = a + steps + 1, c = d + 1;
+        if (side > 0) indices.push(a, b, c, a, c, d);
+        else indices.push(a, c, b, a, d, c);
+      }
+    }
+    var geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(indices);
+    geometry.userData = { jzMetricUv: true };
+    return geometry;
+  }
   var PRIM_BUILD = {
     BoxGeometry: function (c) {
 
@@ -657,10 +718,10 @@
       }
       var ep = c.edgeProfile ? c.edgeProfile(p.edge || DEFAULT_EDGE_ID) : null;
       var esz = typeof p.edgeSize === 'number' && p.edgeSize > 0 ? p.edgeSize : (ep && ep.defaultSize || 0);
-      if (ep && ep.kind === RECIPE_TYPE.ROUNDED && esz > 0 && G && typeof G.RoundedBoxGeometry === 'function') {
+      if (ep && ep.kind === RECIPE_TYPE.ROUNDED && esz > 0 && !legacyChamfer(ep, G)) {
         var lim = Math.min(Math.abs(p.width), Math.abs(p.height), Math.abs(p.depth)) / 2;
         var rad = Math.min(esz, lim * 0.9);
-        if (rad > 0) return new G.RoundedBoxGeometry(p.width, p.height, p.depth, 2, rad);
+        if (rad > 0) return roundedBoxGeometry(THREE, { width: p.width, height: p.height, depth: p.depth, segments: 2, radius: rad }, G);
       }
       if (ep && ep.kind === RECIPE_TYPE.CHIPPED && esz > 0) return chippedBox(THREE, p, esz, p.edgeDensity >= 0 ? p.edgeDensity : ep.defaultDensity, p.edgeSeed | 0);
       return new THREE.BoxGeometry(p.width, p.height, p.depth, p.widthSegments, p.heightSegments, p.depthSegments);
@@ -686,9 +747,7 @@
       return cp ? chipMesh(T, g, cp.depth, cp.density, cp.seed, LEAF_SPECS.LatheGeometry.triangles(p)).geometry : g;
     },
     RoundedBoxGeometry: function (c) {
-      var T = c.THREE, p = c.p, G = c.G;
-      if (!G || typeof G.RoundedBoxGeometry !== 'function') return { error: 'lib-unavailable', message: 'RoundedBoxGeometry requires a geometry library with RoundedBoxGeometry support' };
-      return new G.RoundedBoxGeometry(p.width, p.height, p.depth, p.segments, p.radius);
+      return roundedBoxGeometry(c.THREE, c.p, c.G);
     },
   };
   function normPrim(entry) {
@@ -4890,7 +4949,10 @@
       var params = checkParameters(type, spec, node.parameters, path, errors);
 
       if (params.edge && EDGES[params.edge] && EDGES[params.edge].kind === RECIPE_TYPE.ROUNDED) {
-        if (type === 'SweepGeometry') sweepPlan(params, errors, path + '.parameters');
+        if (type === 'BoxGeometry' && legacyChamfer(EDGES[params.edge], root.DataEngineGeometryUtils)) {
+          ctx.warnings.push({ code: 'legacy-box-chamfer', path: path + '.parameters.edge',
+            message: '未加载外部圆角库，v1 的 chamfer 保留直边网格。需要实体圆角请改用 edge="round" 或 RoundedBoxGeometry。' });
+        } else if (type === 'SweepGeometry') sweepPlan(params, errors, path + '.parameters');
         else if (type === 'LoftGeometry') loftPlan(params, errors, path + '.parameters');
         else if (type === 'LatheGeometry') roundedLoop(params, params.points, path + '.parameters', errors, false);
         else if (type !== 'BoxGeometry' && type !== 'RoundedBoxGeometry') errors.push(error('edge-kind', path + '.parameters.edge', type + ' 当前不支持 rounded 边'));
@@ -5164,13 +5226,12 @@
       nodeLimit: limitOf(recipe.budget, 'nodes'),
       depthLimit: limitOf(recipe.budget, 'depth'),
 
-      triLimit: Array.isArray(recipe.lods) && recipe.lods.length ? HARD_LIMITS.triangles : limitOf(recipe.budget, 'triangles'),
+      triLimit: limitOf(recipe.budget, 'triangles'),
       nodeLimitHit: false, triLimitHit: false, arrayLimitHit: false, scatterLimitHit: false,
     };
     validateTextures(recipe, ctx);
     var rootResult = walk(recipe.root, 'root', 0, ctx, recipe);
     if (recipe.lods !== undefined) lodsIssues(recipe.lods, stats.groups).forEach(function (e) { errors.push(e); });
-    if (Array.isArray(recipe.lods) && recipe.lods.length && !ctx.triLimitHit) lodTriangleIssues(recipe, stats).forEach(function (e) { errors.push(e); });
     if (recipe.stand !== undefined) standIssues(recipe.stand).forEach(function (e) { errors.push(e); });
     stats.triangles = rootResult.tri;
     stats.instances = rootResult.inst;

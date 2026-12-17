@@ -17,12 +17,14 @@ npm ci
 npm run demo
 ```
 
-Then open `http://127.0.0.1:4173/` in a WebGL-capable browser. The repository examples show how to generate and edit scenes from recipes.
+Open `http://127.0.0.1:4173/` in a WebGL-capable browser. Switch from the full B003 shop to the material close-up, change the lattice from the same viewpoint, restore the original or save a PNG.
+
+The [engine capability map](docs/capabilities.en.md) traces ten extension kinds through recipes, construction and rendering. It also shows how a host can pick objects, edit parameters, save and reload.
 
 ## How it works
 
-- **Named parameters** let a model change meaningful values such as `shelves: 6`. The runtime generates the details from rules without requiring a vertex-by-vertex description.
-- **Primitives, operators and value operators**: primitives create basic parts, operators compose them, and value operators calculate parameters such as dimensions. Applications can register trusted JavaScript extensions without changing the engine core.
+- **Named parameters** let a model adjust a scale beam’s length (`rodL`) or a jar’s seal (`seal`). The runtime generates geometry from the rules.
+- **Extensions and composition** let applications generate geometry with primitives, compose parts with template operators and macros, and compute parameters with value operators and expression functions. Materials can use generated textures. Layered textures combine a base, a finish and aging. Applications can register trusted extensions without changing the engine core.
 - **Recipes and instances**: recipes reference generators, while scene instances keep separate IDs, recipes and transforms. Changing a shared generator affects dependent objects when rebuilt. Override parameters to edit one instance. Serialization stores recipes and references. Compatible extensions and external assets must be supplied again when loading.
 - **Reuse and feedback across models**: different models can use the same generators and recipes. A model can inspect dependencies, propose a local edit, recalculate constraints, inspect the actual render and refine the result. Running an existing rule does not require another model call.
 
@@ -52,7 +54,11 @@ Choose based on what you need to preserve and edit. glTF supports interchange of
 - [Unity Prefab](https://docs.unity3d.com/cn/6000.0/Manual/prefab-instance-inspector-reference.html)
 - [Unreal Engine Blueprints](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprints-visual-scripting-in-unreal-engine)
 
-**Working example** · [B003 shop: full render, material close-ups and five reusable components](examples/b003/README.md)
+**Working example** · [B003 shop: full render, material close-ups and five reusable components](examples/b003/README.md) · [Full model](examples/b003/model.js)
+
+| Full shop in the browser | Original lattice, wood grain and tiles |
+| --- | --- |
+| ![B003 Full shop in the browser](examples/b003/assets/overview.png) | ![B003 Original lattice, wood grain and tiles](examples/b003/assets/detail-before.png) |
 
 ## How language and world models can work on the same object
 

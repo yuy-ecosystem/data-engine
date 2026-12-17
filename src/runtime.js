@@ -114,7 +114,7 @@ export function createEngineRuntime({ THREE, kernel, materials, builder, express
     if (!validation.ok) return normalizeResult({ ok: false, errors: validation.errors, stats: validation.stats });
     const buildOptions = options && typeof options === 'object' ? options : {};
     const result = builder.build(prepared, { THREE, assets: buildOptions.assets, textures: buildOptions.textures });
-    return normalizeResult(result.ok ? { ...result, validation } : { ok: false, error: result.error, validation });
+    return normalizeResult({ ...result, validation });
   }
 
   function validateScene(spec) {

@@ -22,7 +22,13 @@ export function createMaterialRegistry() {
         if (typeof value !== 'boolean') throw materialError('material-transparent', 'transparent must be a boolean.');
         output.transparent = value;
       } else if (key === 'texture') {
-        if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.id !== 'string') throw materialError('material-texture', 'texture must reference a registered texture id.');
+        if (!value || typeof value !== 'object' || Array.isArray(value)) throw materialError('material-texture', 'texture must reference a registered texture id or image asset.');
+        const hasId = Object.hasOwn(value, 'id');
+        const hasAsset = Object.hasOwn(value, 'asset');
+        if (hasId === hasAsset || (hasId && (typeof value.id !== 'string' || !value.id)) ||
+            (hasAsset && (typeof value.asset !== 'string' || !/^[0-9a-f]{16,128}$/i.test(value.asset)))) {
+          throw materialError('material-texture', 'texture must contain exactly one registered texture id or 16–128 digit image asset hash.');
+        }
         output.texture = structuredClone(value);
       } else if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
         throw materialError('material-range', `${key} must be a finite number from 0 to 1.`);
