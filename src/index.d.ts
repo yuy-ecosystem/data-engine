@@ -95,6 +95,7 @@ export declare function createEngine(): {
   assemble(spec: SceneSpec): Result<{ scene: SceneSpec }>;
 };
 export declare function createSceneGraph(engine: ReturnType<typeof createEngine>, scene: SceneSpec, options?: object): Result<{ scene: Three.Scene; objects: Map<string, Three.Group>; THREE: typeof Three; ready: Promise<SceneReadyResult> }>;
+export declare function createSceneGraphAsync(engine: ReturnType<typeof createEngine>, scene: SceneSpec, options?: { signal?: AbortSignal; objectsPerFrame?: number; visibleIds?: string[]; yieldFrame?: () => Promise<unknown>; onBatch?: (batch: { scene: Three.Scene; objects: Map<string, Three.Group>; completed: number; total: number; ids: string[] }) => unknown | Promise<unknown>; [key: string]: unknown }): Promise<Result<{ scene: Three.Scene; objects: Map<string, Three.Group>; THREE: typeof Three; ready: Promise<SceneReadyResult> }>>;
 export declare function createScene(engine: ReturnType<typeof createEngine>, scene: SceneSpec, options: { canvas: HTMLCanvasElement; width?: number; height?: number; pixelRatio?: number; [key: string]: unknown }): Result<SceneView>;
 export declare function serializeScene(scene: SceneSpec): string | { ok: false; error: EngineError };
 export declare function deserializeScene(input: string | SceneSpec): Result<{ scene: SceneSpec }>;

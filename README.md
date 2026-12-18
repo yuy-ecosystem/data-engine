@@ -85,4 +85,6 @@ npm run demo
 
 [架构](docs/architecture.md) · [创作会话](docs/authoring.md) · [资源发现](docs/discovery.md) · [画面观察与选取](docs/observation.md) · [扩展指南](docs/extend/README.md) · [安全说明](SECURITY.md) · [贡献指南](CONTRIBUTING.md)
 
+大场景可以使用 `createSceneGraphAsync(engine, spec, { signal, objectsPerFrame, visibleIds, onBatch })` 分帧构建。`visibleIds` 中的对象优先构建，`onBatch` 在每批完成后收到可渲染的场景和对象表，可用于渐进显示；`AbortController` 可取消后续批次，取消时已生成资源会释放。默认每帧构建 4 个对象，可通过 `yieldFrame` 注入调度器。取消检查发生在批次之间，单个配方的同步构建不会被中途打断。同步的 `createSceneGraph` 保持可用。使用 `createScene` 渲染时，`ready` 会先等待贴图，再请求 Three.js 编译当前场景的材质，完成后适合进行首绘。
+
 代码采用 [Apache License 2.0](LICENSE)。另见[第三方许可](THIRD_PARTY_NOTICES.md)、[声明](NOTICE)和[商标说明](TRADEMARK.md)。许可不授予元悠商标权。请确认有权使用输入资产、纹理和扩展代码。

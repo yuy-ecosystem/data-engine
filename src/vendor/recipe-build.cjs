@@ -1773,6 +1773,7 @@
       var cb = TEX_WORKER_WAIT[m.requestId]; delete TEX_WORKER_WAIT[m.requestId]; if (slot.ids[m.requestId]) { delete slot.ids[m.requestId]; slot.n = Math.max(0, slot.n - 1); } cb(m);
     };
     w.onerror = function (e) { texSlotKill(slot, 'worker-error', String((e && e.message) || 'worker error')); };
+    w.onmessageerror = function () { texSlotKill(slot, 'worker-message-error', 'Worker 消息解码失败'); };
     return slot;
   }
 
@@ -1801,6 +1802,7 @@
 
   function texSlotCall(slot, msg, transfer, ms) {
     return new Promise(function (resolve) {
+      if (slot.dead) { resolve({ ok: false, code: 'worker-unavailable' }); return; }
       var id = 't' + (++TEX_WORKER_SEQ);
       TEX_WORKER_WAIT[id] = resolve;
       if (!slot.n) slot.heard = texNow();
@@ -2761,39 +2763,47 @@
       function finish(result, via, why) {
         if (done) return; done = true;
         if (timer) clearTimeout(timer);
+        try { if (worker) worker.onmessage = worker.onerror = worker.onmessageerror = null; } catch (e) { }
         try { if (worker && worker.terminate) worker.terminate(); } catch (e) { }
         resolve(withVia(result, via, why));
+      }
+      function fallback(why) {
+        if (done) return;
+        try { finish(build(recipe, opts), 'main', why); }
+        catch (error) { finish({ ok: false, code: 'build-failed', error: String(error) }, 'main', why); }
       }
       try {
         worker = new root.Worker(url);
       } catch (e) {
-        finish(build(recipe, opts), 'main', 'worker-spawn-failed');
+        fallback('worker-spawn-failed');
         return;
       }
       var requestId = 'r' + (++WORKER_SEQ);
       try {
         worker.onmessage = function (ev) {
+          if (done) return;
           var msg = ev && ev.data ? ev.data : null;
           if (!msg) return;
-          if (msg.type === 'init-error') { finish(build(recipe, opts), 'main', 'worker-init-failed'); return; }
+          if (msg.type === 'init-error') { fallback('worker-init-failed'); return; }
           if (msg.requestId !== requestId) return;
           if (msg.ok && msg.payload && msg.payload.format === 'qpet-recipe-geom') {
             var back = deserializeBuilt(msg.payload, opts);
             if (back.ok) { finish(back, 'worker', 'worker'); return; }
-            finish(build(recipe, opts), 'main', 'worker-payload-invalid');
+            fallback('worker-payload-invalid');
             return;
           }
 
-          if (msg.ok === false && msg.code === 'op-unavailable') { finish(build(recipe, opts), 'main', 'worker-op-unavailable'); return; }
+          if (msg.ok === false && msg.code === 'op-unavailable') { fallback('worker-op-unavailable'); return; }
           finish({ ok: false, code: (msg && msg.code) || 'worker-failed', errors: (msg && msg.errors) || [] }, 'worker', 'worker-failed');
         };
-        worker.onerror = function () { finish(build(recipe, opts), 'main', 'worker-error'); };
+        worker.onerror = function () { fallback('worker-error'); };
+        worker.onmessageerror = function () { fallback('worker-message-error'); };
         worker.postMessage({ type: 'build', requestId: requestId, recipe: recipe });
       } catch (e) {
-        finish(build(recipe, opts), 'main', 'worker-post-failed');
+        fallback('worker-post-failed');
         return;
       }
-      timer = setTimeout(function () { finish(build(recipe, opts), 'main', 'worker-timeout'); }, timeout);
+      if (!done) timer = setTimeout(function () { fallback('worker-timeout'); }, timeout);
     });
   }
   var WORKER_SEQ = 0;
