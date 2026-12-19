@@ -1,128 +1,118 @@
-# 数据引擎
+# Data Engine · 三维作品的构造配方
 
-**元悠是面向全球的 AI 驱动开放式创作与内容平台。** 用户自行选择模型，与 AI 伙伴共同创作；底层的数据引擎为 3D 内容提供可编程存储与构建。Node.js 和浏览器均可用同一套配方 API，保存结构、参数、构件关系、材料做法和生成规则，让作品可查看、可修改、可接续。
+[English](README.en.md) · [能力地图](docs/capabilities.md) · [参与共创](#参与共创)
 
-[English](README.en.md) · [源码](https://github.com/YIncg03/data-engine) · [yuy](https://github.com/YIncg03/yuy-harness) · [Civ](https://github.com/YIncg03/yuy-civ) · [参与共创](#参与共创)
+两组层架用同一种板材、同一个层距。下次打开作品，怎样只给左架加一层？**把排板规则写进配方，把层数留给每个对象。** 读回场景后，按对象 ID 改一个参数，就能从新生成的几何量出改动。
 
-| 这份引擎直接提供 | 元悠产品如何使用 | 开发者可以扩展 |
-| --- | --- | --- |
-| 3D 配方、参数、构件装配、材质纹理、校验构建、观察选取、预览采用撤回、序列化 | 芥子呈现持续流式世界技术演示；伙伴参与创作，工坊供人发现和复用获授权的方法 | 开发者可登记原语、算子、材料与纹理，并由宿主接入导入转换、插件、MCP 工具、玩法与社区服务 |
+[yuy-harness](https://github.com/YIncg03/yuy-harness) 是元悠的主开源项目与产品入口，[data-engine](https://github.com/YIncg03/data-engine) 是可独立运行的作品构建子库，[yuy-civ](https://github.com/YIncg03/yuy-civ) 提供可选的经验协议。
 
-用户可以手动编辑，也可让自己选用的模型提出修改。配方保留作品的可编辑结构和引用，读回后用兼容登记与资产重新校验、构建；个人和获授权的社区方法都能由后来者接续。在元悠的三个项目中，数据引擎保存和构建场景配方，[yuy](https://github.com/YIncg03/yuy-harness) 提供连接模型、工具和宿主预览的早期 Harness 接口，[yuy-civ](https://github.com/YIncg03/yuy-civ) 用过程协议记录备选做法、结果与修订依据，方便后来者检验和复用方法。
+## 读回两组层架，给左架加一层
 
-## 一次有证据的参数改动
-
-下面的多行示例用 `span` 参数构建窗楣石，并读取实际生成几何的包围盒宽度。修改前后读数分别为 `0.9` 和 `1.2` 个单位。
+使用 Node.js 22 或更高版本，在仓库根目录运行 `npm ci`。将以下代码保存为根目录下的 `shelves.mjs`，运行 `node shelves.mjs`。示例在内存中读写 JSON，用 Three.js 测量两组层板各自的包围盒，无需浏览器。
 
 ```js
-import { Vector3 } from 'three';
-import { createEngine } from './src/index.js';
+import {
+  THREE, createEngine, createSceneGraph, serializeScene, deserializeScene,
+} from './src/index.js';
 
-const engine = createEngine();
-engine.registerMaterial({ id: 'window-stone', color: '#778899' });
-
-const recipe = {
-  format: 'qpet-recipe',
-  recipeVersion: 1,
-  generator: 'qpet-recipe-build@1.0.0',
-  seed: 9,
-  budget: { nodes: 32, depth: 6, triangles: 5000 },
-  root: {
-    type: 'BoxGeometry',
-    material: 'window-stone',
-    parameters: { width: { $param: 'span' }, height: 0.12, depth: 0.18 },
-  },
-};
-
-function measure(span) {
-  const result = engine.buildRecipe(recipe, { parameters: { span } });
-  if (!result.ok) throw new Error(JSON.stringify(result.validation));
-  const geometry = result.meshes[0].geometry;
-  geometry.computeBoundingBox();
-  return geometry.boundingBox.getSize(new Vector3()).x;
+function checked(result) {
+  if (!result.ok) throw new Error(JSON.stringify(result.errors ?? result.error));
+  return result;
 }
 
-console.log({ before: measure(0.9), after: measure(1.2) });
+const recipe = {
+  format: 'qpet-recipe', recipeVersion: 1, generator: 'qpet-recipe-build@1.0.0',
+  seed: 9, budget: { nodes: 16, depth: 4, triangles: 96 },
+  materials: { oak: { color: '#a47750' } },
+  root: {
+    type: 'array', count: { $param: 'count' }, step: [0, 0.32, 0],
+    child: {
+      type: 'BoxGeometry', material: 'oak',
+      parameters: { width: 0.8, height: 0.02, depth: 0.3 },
+    },
+  },
+};
+const rack = (id, x) => ({ id, position: [x, 0, 0], recipe, parameters: { count: 3 } });
+const scene = {
+  format: 'data-engine-scene', version: 1,
+  objects: [rack('left', -0.5), rack('right', 0.5)],
+};
+
+function heights(spec) {
+  const graph = checked(createSceneGraph(createEngine(), spec));
+  return ['left', 'right'].map(id => {
+    const box = new THREE.Box3().setFromObject(graph.objects.get(id));
+    return Number((box.max.y - box.min.y).toFixed(2));
+  });
+}
+
+const saved = serializeScene(scene);
+if (typeof saved !== 'string') throw new Error(saved.error.message);
+const reopened = checked(deserializeScene(saved)).scene;
+console.log(heights(reopened));
+reopened.objects.find(item => item.id === 'left').parameters.count = 4;
+console.log(heights(reopened));
 ```
 
-从[能力地图](docs/capabilities.md)和[创作会话](docs/authoring.md)开始，可了解值算子、节点组合与预览采用流程。
+按左、右顺序，输出为 `[ 0.66, 0.66 ]` 和 `[ 0.98, 0.66 ]`。板厚 0.02，相邻板中心相距 0.32。四块板之间有三个间隔，总高为 `3 × 0.32 + 0.02`。再做一组层架，仍可沿用这份配方，单独给它一个 ID、位置和层数。
 
-## 从目标到可验证配方
+试把最后的 `4` 改成 `9`。每块板有 12 个三角面，九块板需要 108 个，超过配方的 96 面预算。内核返回 `triangles-limit`，错误路径 `objects[0].recipe.root` 指向左架的阵列。
 
-元悠把产品定位为面向全球的 AI 驱动开放式创作与内容平台。人可以自己选择模型，也可以亲自编辑，让 AI 伙伴参与创作。数据引擎负责把可理解、可检查、可继续修改的内容结构留下来。它也是一层外置认知底座：用户授权的偏好、过程、纠正、失败原因、适用条件和判据可以由宿主保存为可检索、可版本化的过程资产，供下一次工作继续参考。个人记忆、私人作品和社区共享范围由宿主管理，不能从这段引擎 API 推断为默认公开或自动训练。
+## 从配方到几何
 
-四个概念要分开。**原语**保存值与结构，例如一个盒子的尺寸、材料基底或年数档。**算子**是对输入执行明确计算的代码函数，例如阵列、车削或材质做法。**求值器**按声明的维度和顺序编排算子，把材料、做法和年数求成运行时描述。**判据**保存目标读数、容差和一致性要求，用来核验结果。原语不执行算法，算子不伪装成数据文本，任意扩展也不能绕过登记、依赖和校验。
-
-一个窗棂间距可以把四层串起来：原语给出窗洞内宽 `0.92`、棂宽 `0.02` 和棂数 `4`，值算子按 `（内宽 − 棂数 × 棂宽）÷（棂数 + 1）` 求得 `0.168`，构建规则按该值放置构件，判据再检查净间距是否非负且落在项目容差内。模型提出目标与动作，宿主决定是否展示和采用，实际结果仍以引擎校验、运行时构建和用户反馈为准。
-
-## 配方怎样留下做法
-
-配方可以组合柱、窗棂、柜台和瓦片等构件，也可以引用程序纹理和图像资产。命名参数让人和模型按规则重建，而不是为每次试错保存一份展开网格。宿主的创作会话提供 `preview`、`accept`、`discard` 和 `undo`。异步场景构建可以优先处理可见对象，并在需要时取消后续批次。
-
-## 元悠怎样把它接成创作产品
-
-芥子是早期持续流式世界技术演示，近处先可交互，细节随探索加载。产品方向是让用户在作品上直接选择和修改，让伙伴结合用户授权的记忆与工具协助创作，并在工坊发现获授权分享的作品与方法。MCP 是宿主连接外部工具的通道，元碎片与插件是产品扩展形态，均由宿主管理。
-
-发展方向是 LLM 解读目标并提出动作，JEPA 式世界模型研究预测后果，运行时执行，再由实际反馈与判据验证。
-
-账号、记忆、工坊、MCP Host、插件与社区协作由宿主产品实现。引擎 API 提供配方和登记能力；MCP 本身不是引擎登记类型。官方与用户扩展共用相应的登记、校验和构建规则。
-
-## Token 平权与更长的方向
-
-数据引擎与元悠平台的共同目标是建设一个 AI 原生生态。我们希望能力较弱或成本较低的模型也能复用强模型、人类创作者和社区积累的方法、构件、工作流和判据，并在每次创作中持续改进这些成果。
-
-以上文的窗楣石为例，假如社区分享了经过验证的配方和尺寸判据，下一位创作者就能把有限的推理预算用在新的设计决定上。我们希望通过这样的复用与迭代，缩小不同模型在创作能力和使用成本上的差距，推动 **Token 平权**。
-
-我们的长远愿景是让人们把在数字世界里反复推演、验证的设计付诸实施，**逐步推进对现实世界的覆写**。
-
-## 实验案例：B003 沿河商铺
-
-需要 Node.js 22 或更高版本。在仓库根目录运行 `npm ci`，再运行 `npm run demo`，并在支持 WebGL 的浏览器打开 `http://127.0.0.1:4173/`。案例展示整栋渲染、材质近景、对象选取、窗棂修改、恢复与 PNG 保存。
-
-| B003 浏览器整栋渲染 | B003 窗棂、木纹与瓦面 |
+| 环节 | 层架是怎样生成的 |
 | --- | --- |
-| ![B003 浏览器整栋渲染](examples/b003/assets/overview.png) | ![B003 窗棂、木纹与瓦面](examples/b003/assets/detail-before.png) |
+| [求值](src/runtime.js#L99) | 运行时按顺序执行对象指定的值算子，再将计算结果与实例参数代入 `recipe.root`。这里的 `$param` 取出当前层架的 `count`。 |
+| [校验](src/vendor/recipe-kernel.cjs#L5189) | 内核展开宏，检查节点类型、参数和纹理引用，遍历节点树核对节点数、深度和预估三角面数。预算作用于单份配方。 |
+| [构建](src/vendor/recipe-build.cjs#L1270) | `buildRecipe` 让 `array` 按步距排列 `BoxGeometry`，解析 `oak` 材质，返回几何与材质。直接调用时还要检查 `textureErrors`。 |
+| [装配与显示](src/scene.js) | `createSceneGraph` 按对象 ID 组织 Three.js 网格和变换。浏览器中可用 `createScene` 配置相机和 WebGL 渲染器，再调用 `render()`。 |
 
-[案例说明](examples/b003/README.md) · [完整模型](examples/b003/model.js)
+普通阵列的位置由步距决定。换成散布或噪声时，[构建器](src/vendor/recipe-build.cjs#L82)会把配方种子、节点种子和节点路径组合成随机种子。调换节点顺序可能改变分布。要复现一次生成，需保留参数、种子和节点顺序，使用相同版本的确定性生成器和相同资产。
 
-陶罐的四个可复用要素是材质 `clay-glaze`、基底 `jiangnan.clay`、做法 `wheel`、配方种子 `3047`（纹理种子 `13`）。沿用材质与配方，只调整纹理种子即可尝试不同轮制纹。
+[Node 入口](src/index.js)每次调用 `createEngine()` 都建立独立的登记表。[浏览器入口](src/browser.js)在同一模块实例内共享引擎，需让浏览器能解析 `three`，可参考[示例页面](examples/browser-demo/index.html)。本仓锁定 Three.js 0.160.0。大场景可用 `createSceneGraphAsync` 分批构建，通过 `visibleIds` 优先处理可见对象，用 `signal` 取消后续批次。
 
-## 可复算的存储对比
+## 从画面选取对象，预览和保存修改
 
-同一规则阵列包含 120 个环面结。完整配方为 **353 B**，索引原型加 120 组平移为 **20,160 B**，展开几何缓冲为 **8,847,360 B**。这是该样例的未压缩内容载荷，排除了引擎、生成器登记代码、共享材质定义、贴图和封装。简单平面直接存网格更小。安装依赖后运行 `node tools/compare-storage.js` 复算，[测量方法与边界](docs/storage-comparison.md)说明了口径。
+**选中画面里的对象。** [资源发现](docs/discovery.md)能静态查找对象、材质和依赖。要从画面定位对象，用 [`createObserver(view)`](docs/observation.md) 的 `capture({ revision })` 取得 PNG 和 `frameRef`。调用 `pick({ frameRef, revision, x, y })` 时传入同一帧和版本，坐标从图像左上角起算，范围为 0 到 1。射线与该帧保存的几何相交后返回 `objectId`。版本不符、相机或几何已变时，重新取帧。
 
-| 样例 | 配方 JSON | 展开几何 | 索引原型与实例平移 |
-| --- | ---: | ---: | ---: |
-| 1 × 1 平面，2 个三角面 | 227 B | 144 B | 108 B |
-| 10 × 12 环面结，92,160 个三角面 | 353 B | 8,847,360 B | 20,160 B |
+**预览并采用。** 用 `createAuthoring(engine, spec)` 开启[创作会话](docs/authoring.md)，按对象 ID 提交修改。将当前 `revision` 和操作列表 `ops` 交给 `preview`，用返回的场景显示候选版本。每次操作都沿用上次成功返回的新版本号。`accept` 把多轮预览合为一次变更，`discard` 丢弃预览，处理完预览后可用 `undo` 撤销已采用的变更。更新 `parameters` 时传入该字段的完整新值。
+
+**保存并重建。** 把 `session.snapshot()` 交给 [`serializeScene`](src/serialization.js)，由宿主保存已采用场景的 JSON。预览和撤销历史留在会话中。`deserializeScene` 检查外层格式。上例将材质写在配方里，换一个引擎也能直接重建。使用外部依赖时，先恢复兼容的登记和资产，再校验、构建。图片由浏览器解码，检查场景图的 `await graph.ready` 结果后重绘。
+
+## 复用生成器与表面做工
+
+把板宽或层距也改写成 `$param`，同一棵节点树就能生成不同规格的层架。需要新形状时，用 `registerPrimitive` 声明参数约束、面数估算和构建函数。常用组合可以用 `registerOperator` 登记为模板，供多份配方按名称调用。
+
+材质令牌可以指向配方内的定义，也可以通过 `registerMaterial` 共享。程序化纹理有两种写法。用 `registerTexture` 登记直接写像素的生成器，或先用 `registerMaterialBase` 和 `registerMaterialFinish` 登记基底与做工，再用 `registerLayeredTexture` 组合它们。这样，同一种料可以换做工，同一种做工也能用于兼容的基底。详见[扩展指南](docs/extend/README.md)和[架构与数据流](docs/architecture.md)。
+
+## 构建实验 · B003 沿河商铺
+
+在仓库根目录运行 `npm run demo`，用支持 WebGL 的浏览器打开 `http://127.0.0.1:4173/`。在材质近景中切换窗棂并恢复原件，可保存 PNG。要试同帧拾取、采用、撤销和读回，打开[双窗示例](examples/browser-demo/README.md)对应的 `http://127.0.0.1:4173/examples/browser-demo/`。
+
+| 整栋装配 | 窗棂、木纹与瓦面 |
+| --- | --- |
+| ![沿河商铺整栋渲染](examples/b003/assets/overview.png) | ![改换窗棂前的材质近景](examples/b003/assets/detail-before.png) |
+
+[完整模型](examples/b003/model.js)按组构建，每组有自己的种子和预算。[窗棂变体](examples/b003/model.js#L32)只改 G02 的 `style: 'straight'` 和 `cols: 5`。[独立查看器](examples/b003/viewer.js)缓存两版模型，方便从同一机位比较。
+
+沿着[陶罐组](examples/b003/model.js#L835)的第一件 G101 可以追到表面生成规则。组配方用 `seed: 3047`，构件选用 `material: 'clay-glaze'`。[材质定义](examples/b003/model.js#L1198)通过 `texture.id` 引用程序化纹理 `clay.glazed`，纹理自己的 `seed` 为 `13`。[分层登记](examples/b003/model.js#L1747)将陶土基底 `base: 'jiangnan.clay'` 与轮制做工 `finish: 'wheel'` 组合起来。
+
+想让轮纹更密，可在 `texture.params` 中提高 `wheelPitch`（默认 14），`wheel` 控制强度。想换一组表面随机细节，改 `texture.seed`。[纹理生成器](src/vendor/recipe-kernel.cjs#L3465)会结合配方种子、纹理种子、纹理 ID、版本和参数计算随机种子。同一材质定义会影响所有引用它的构件，若只改一个陶罐，在调色板中复制材质定义，给它单独的材质令牌，并将令牌加入该组的 `tokens`。
+
+[实验说明](examples/b003/README.md) · [整栋与选件测试](test/b003-model.test.js) · [存储测量方法](docs/storage-comparison.md)（运行 `node tools/compare-storage.js` 对照配方、展开几何与索引原型加实例平移的载荷）
 
 ## 参与共创
 
-从一个具体、可复现的贡献开始。提交配方和前后对比图，记录别人能复现的失败步骤，或补充构件、材质、纹理、测试、适配器、示例和领域规则。请看[贡献指南](CONTRIBUTING.md)，浏览 [Issues](https://github.com/YIncg03/data-engine/issues) 和 [Pull Requests](https://github.com/YIncg03/data-engine/pulls)，或联系 [contact@yuanyou.cloud](mailto:contact@yuanyou.cloud)。
+欢迎带一份能复现的配方和预期尺寸来讨论，也欢迎提交生成器、材质、适配器和回归测试。我们邀请愿意长期维护引擎和示例的开发者一起参与。
 
-欢迎加入共创，也诚邀愿意长期投入的贡献者一起维护这个引擎与它的生态。
+[贡献指南](CONTRIBUTING.md) · [Issues](https://github.com/YIncg03/data-engine/issues) · [Pull Requests](https://github.com/YIncg03/data-engine/pulls) · [contact@yuanyou.cloud](mailto:contact@yuanyou.cloud)
 
-| 平台 | 入口 |
-| --- | --- |
-| 邮箱 | [contact@yuanyou.cloud](mailto:contact@yuanyou.cloud) |
-| X | [@YIncg03](https://x.com/YIncg03) |
-| 小红书 | `qingxian_dev` |
-| B站 | 轻弦_dev |
-| QQ 群 | `1138467596` |
-| 代码协作 | [Issues](https://github.com/YIncg03/data-engine/issues) · [Pull Requests](https://github.com/YIncg03/data-engine/pulls) |
-
-在 QQ 搜索群号 `1138467596`，或扫码加入元悠群。
+[X @YIncg03](https://x.com/YIncg03) · 小红书 `qingxian_dev` · B站 `轻弦_dev` · QQ 群 `1138467596`（扫码加入）
 
 <a href="docs/assets/yuanyou-qq-group-1138467596.jpg"><img src="docs/assets/yuanyou-qq-group-1138467596.jpg" alt="元悠 QQ 群 1138467596 二维码" width="280"></a>
 
-## 接口、安全与边界
+## 许可与扩展安全
 
-Node 入口的 `createEngine()` 创建隔离登记状态。浏览器入口使用模块共享实例。锁文件固定 Three.js 0.160.0。大场景可使用 `createSceneGraphAsync(engine, spec, { signal, objectsPerFrame, visibleIds, onBatch })`，同步的 `createSceneGraph` 仍可用。
+代码采用 [Apache License 2.0](LICENSE)，不授予元悠商标权。扩展在宿主 JavaScript 环境中执行，引擎不提供代码沙箱。只加载可信扩展，并确认拥有输入资产、纹理和外部代码的使用权。
 
-扩展代码在宿主 JavaScript 环境执行。引擎不提供不可信扩展的权限隔离或代码沙箱，也不替宿主判断资产许可。只加载可信扩展，并确认有权使用输入资产、纹理和外部代码。图片资产在浏览器中解码，Node 环境不能直接解码图片。读回序列化作品时，宿主需要重新提供兼容扩展与外部资产。
-
-[能力地图](docs/capabilities.md) · [架构与数据流](docs/architecture.md) · [创作会话](docs/authoring.md) · [资源发现](docs/discovery.md) · [观察与选取](docs/observation.md) · [扩展指南](docs/extend/README.md) · [安全说明](SECURITY.md) · [贡献指南](CONTRIBUTING.md)
-
-## 许可证
-
-代码采用 [Apache License 2.0](LICENSE)。另见[第三方许可](THIRD_PARTY_NOTICES.md)、[声明](NOTICE)和[商标说明](TRADEMARK.md)。许可不授予元悠商标权。请确认有权使用输入资产、纹理和扩展代码。
+[安全说明](SECURITY.md) · [第三方许可](THIRD_PARTY_NOTICES.md) · [声明](NOTICE) · [商标说明](TRADEMARK.md)
