@@ -1,118 +1,219 @@
-# Data Engine · Construction Recipes for 3D Work
+# data-engine
 
-[简体中文](README.md) · [Capability map](docs/capabilities.en.md) · [Contributing](#contributing)
+An editable construction-data engine for Three.js.
 
-You reopen a 3D scene to add a shelf to the left rack. The spacing must stay the same, and the right rack should stay exactly as it was. **A recipe preserves the layout rule. Each rack carries its own shelf count.** Change that count by object ID and measure the result on the rebuilt geometry.
+[简体中文](README.md) · [Capability map](docs/capabilities.md) · [Architecture](docs/architecture.md) · [Extension guide](docs/extend/README.md) · [yuy](https://github.com/YIncg03/yuy) · [yuy-civ](https://github.com/YIncg03/yuy-civ)
 
-[yuy](https://github.com/YIncg03/yuy) is the main open-source project and the comprehensive product and co-creation ecosystem entry point, with [data-engine](https://github.com/YIncg03/data-engine) as a standalone library for building 3D scenes and [yuy-civ](https://github.com/YIncg03/yuy-civ) as an optional protocol for sharing experience.
+## Preserve how a work is constructed
 
-## Reopen two racks and add a shelf to one
+data-engine represents a work as editable, verifiable and rebuildable construction recipes. Recipes preserve objects, components, parameters, material references, seeds and composition rules; runtime registrations provide the executable behavior. On reload, the host restores the required registrations and assets, reevaluates and validates the recipe, rebuilds it, and renders through Three.js.
 
-Use Node.js 22 or later. From the repository root, run `npm ci`. Save the code below as `shelves.mjs` in the repository root, then run `node shelves.mjs`. The example reads and writes scene JSON in memory and uses Three.js to measure each rack’s bounding box. It needs no browser.
+The construction model brings four parts together:
 
-```js
+| Part | Responsibility |
+| --- | --- |
+| **Primitive / value** | Geometry leaves and reusable inputs such as BoxGeometry, LatheGeometry, dimensions, paths and seeds. |
+| **Operation** | Composition, transforms, arrays, scatter, splitting, extrusion, branches and template expansion. |
+| **Evaluator** | Runs value operators, substitutes parameters and expressions, expands macros and templates, and produces data for a specific build. |
+| **Criteria / validation** | Checks format, parameters, dependencies, node/depth/triangle budgets and build results. Hosts can add dimensional, visual and product-specific acceptance rules. |
+
+Data describes what to construct and how its parts relate. Registrations define how those rules execute. This separation makes recipes reusable across instances and gives product examples and user extensions the same way to add components, materials and computation rules.
+
+## From recipe to editable scene
+
+1. **Design the overall structure:** represent the scene as data-engine-scene v1 objects with IDs, recipes, instance parameters and transforms.
+2. **Register components and surfaces:** add geometry primitives, composition templates, value computations, materials, textures and layered surface rules.
+3. **Discover dependencies:** discoverAssets(engine, spec, options) inspects referenced objects, materials, primitives, operators and value operators; engine.list(kind) reports the runtime registry.
+4. **Evaluate and validate:** `engine.buildRecipe()` runs value operators in order, substitutes parameters and expressions, expands macros and checks nodes, parameters, budgets and texture references. `engine.validateScene()` checks the scene.
+5. **Build and assemble:** the builder converts recipe trees into Three.js BufferGeometry and materials. createSceneGraph() organizes Group and Mesh objects by ID. createSceneGraphAsync() supports batches, visible-object priority and cancellation.
+6. **Render and observe:** createScene() creates a camera, WebGL renderer and baseline lights. createObserver(view) captures a versioned PNG and picks objects, intersections, faces and material indices from that frame.
+7. **Preview and adopt edits:** createAuthoring() manages add, update and remove by object ID. The host presents a preview to accept or discard. With no pending draft, undo reverts an accepted change. Revisions prevent stale proposals from replacing newer state.
+8. **Serialize and rebuild:** serializeScene() writes adopted scene JSON; deserializeScene() reads it and checks the outer format. Restore compatible registrations and assets before validating and rebuilding.
+
+~~~text
+overall design → component/material registration → dependency discovery
+→ evaluation and validation → geometry/material construction
+→ Three.js scene graph → observation and picking
+→ preview → accept / discard / undo → serialize → rebuild
+~~~
+
+## Recipe syntax example
+
+One recipe can be reused by multiple scene objects, each with its own parameters and transform.
+
+~~~js
 import {
-  THREE, createEngine, createSceneGraph, serializeScene, deserializeScene,
+  createEngine, createSceneGraph, serializeScene, deserializeScene,
 } from './src/index.js';
+
+const recipe = {
+  format: 'qpet-recipe',
+  recipeVersion: 1,
+  generator: 'qpet-recipe-build@1.0.0',
+  seed: 9,
+  budget: { nodes: 16, depth: 4, triangles: 96 },
+  materials: { oak: { color: '#a47750', roughness: 0.72 } },
+  root: {
+    type: 'merge',
+    children: [
+      {
+        type: 'array',
+        count: { $param: 'count' },
+        step: [0, 0.32, 0],
+        child: {
+          type: 'BoxGeometry',
+          material: 'oak',
+          parameters: { width: 0.8, height: 0.02, depth: 0.3 },
+        },
+      },
+      {
+        type: 'transform',
+        transform: { position: [0, 0.8, 0] },
+        child: {
+          type: 'BoxGeometry',
+          material: 'oak',
+          parameters: {
+            width: { $expr: 'width' },
+            height: 0.04,
+            depth: 0.34,
+          },
+        },
+      },
+    ],
+  },
+};
+
+const scene = {
+  format: 'data-engine-scene',
+  version: 1,
+  objects: [{
+    id: 'rack',
+    recipe,
+    parameters: { count: 3, width: 0.9 },
+  }],
+};
 
 function checked(result) {
   if (!result.ok) throw new Error(JSON.stringify(result.errors ?? result.error));
   return result;
 }
 
-const recipe = {
-  format: 'qpet-recipe', recipeVersion: 1, generator: 'qpet-recipe-build@1.0.0',
-  seed: 9, budget: { nodes: 16, depth: 4, triangles: 96 },
-  materials: { oak: { color: '#a47750' } },
-  root: {
-    type: 'array', count: { $param: 'count' }, step: [0, 0.32, 0],
-    child: {
-      type: 'BoxGeometry', material: 'oak',
-      parameters: { width: 0.8, height: 0.02, depth: 0.3 },
-    },
-  },
-};
-const rack = (id, x) => ({ id, position: [x, 0, 0], recipe, parameters: { count: 3 } });
-const scene = {
-  format: 'data-engine-scene', version: 1,
-  objects: [rack('left', -0.5), rack('right', 0.5)],
-};
-
-function heights(spec) {
-  const graph = checked(createSceneGraph(createEngine(), spec));
-  return ['left', 'right'].map(id => {
-    const box = new THREE.Box3().setFromObject(graph.objects.get(id));
-    return Number((box.max.y - box.min.y).toFixed(2));
-  });
-}
-
 const saved = serializeScene(scene);
 if (typeof saved !== 'string') throw new Error(saved.error.message);
 const reopened = checked(deserializeScene(saved)).scene;
-console.log(heights(reopened));
-reopened.objects.find(item => item.id === 'left').parameters.count = 4;
-console.log(heights(reopened));
-```
+const graph = checked(createSceneGraph(createEngine(), reopened));
+console.log(graph.objects.has('rack'));
+~~~
 
-The heights are `[ 0.66, 0.66 ]` and then `[ 0.98, 0.66 ]`, in left-to-right order. Each board is 0.02 units thick, and adjacent board centers are 0.32 units apart. Four boards span three intervals, so the total height is `3 × 0.32 + 0.02`. Another rack can reuse the recipe with its own ID, position and shelf count.
+BoxGeometry is the primitive, merge, transform and array are composition operations, $param binds the instance shelf count, $expr reads a dimension parameter, oak is a material token, and seed and budget are traceable build inputs. Recipes also support $when, $pick, $range, $each, $fold, $chunk, $op and $pathFrames. Built-in splitRun and alongPath templates support equal partitioning and path-based assembly.
 
-Change the final `4` to `9`. At 12 triangles per board, nine boards require 108 triangles, above the recipe’s 96-triangle budget. The kernel returns `triangles-limit` at `objects[0].recipe.root`, the array on the left rack.
+The repository provides 28 built-in leaf types. See the [capability map](docs/capabilities.md) for the primitive parameters, node types and budget rules.
 
-## From recipe to geometry
+## Ten registration hooks
 
-| Stage | What happens to the rack |
+Product examples and user extensions can add capabilities through the same registration hooks. The owner value records provenance and removal ownership.
+
+| Hook | Definition and consumer |
 | --- | --- |
-| [Evaluation](src/runtime.js#L99) | The runtime executes the object’s value operators in order, then substitutes computed values and instance parameters into `recipe.root`. Here, `$param` supplies this rack’s `count`. |
-| [Validation](src/vendor/recipe-kernel.cjs#L5189) | The kernel expands macros, checks node types, parameters and texture references, and traverses the node tree to count nodes, depth and estimated triangles. Budgets apply to each recipe. |
-| [Construction](src/vendor/recipe-build.cjs#L1270) | `buildRecipe` spaces `BoxGeometry` children with `array`, resolves the `oak` material and returns geometry and material. Direct callers should also inspect `textureErrors`. |
-| [Assembly and display](src/scene.js) | `createSceneGraph` organizes Three.js meshes and transforms by object ID. In a browser, `createScene` sets up a camera and WebGL renderer. Call `render()` to draw. |
+| registerPrimitive | Geometry leaf, parameter constraints, triangle estimate and build({ THREE, p }); consumed by validation and the recipe builder. |
+| registerOperator | Reusable template data; expanded through $op. |
+| registerMacro | Parameterized reusable subtree; expanded and validated by the kernel. |
+| registerValueOperator | Computes derived values with run(state); used by evaluateValue, runValueOperators and buildRecipe. |
+| registerExpressionFunction | Adds an expression or host function for $expr; called by the expression evaluator. |
+| registerMaterial | Registers color, roughness, metalness, opacity, emissive and texture references; consumed by material resolution and texture application. |
+| registerMaterialBase | Registers a base surface through paint(S, p); consumed by the layered texture composer. |
+| registerMaterialFinish | Registers a process or finish through paint(S, p), such as wheel marks, planing or glaze; consumed by the layered texture composer. |
+| registerTexture | Registers a procedural generator through generate(ctx); consumed by generateTexture and applyTexture. |
+| registerLayeredTexture | Combines bases, finishes, defaults and optional layers; consumed by layered texture generation. |
 
-Regular arrays use their declared spacing. For scatter or noise, the [builder](src/vendor/recipe-build.cjs#L82) combines the recipe seed, node seed and node path into a random seed. Reordering nodes can change the distribution. To repeat a build, keep the same parameters, seeds and node order, and use the same versions of deterministic generators and the same assets.
+The ten kinds are primitive, operator, macro, valueOperator, expressionFunction, material, materialBase, materialFinish, texture and layeredTexture. The generic register(kind, definition, owner) routes to the same registry. Use list(kind) to inspect it and unregister(kind, id, owner) to remove an owned entry. See the [extension guide](docs/extend/README.md) for fields and runnable examples.
 
-Each call to `createEngine()` from the [Node entry](src/index.js) creates an isolated registration table. The [browser entry](src/browser.js) shares one engine instance per module. The browser must be able to resolve `three`. See the [browser example](examples/browser-demo/index.html). The lockfile pins Three.js 0.160.0. For large scenes, `createSceneGraphAsync` builds in batches. Set `visibleIds` to prioritize visible objects and use `signal` to cancel later batches.
+### Custom primitives, operators and value operators
 
-## Pick an object, preview an edit and save the result
+`registerPrimitive({ id, params, triangles, build }, owner)` defines a geometry leaf; `registerOperator({ name, template, params }, owner)` registers a data template; `registerValueOperator({ id, run }, owner)` computes derived values. See the [capability map's runnable registration and reload example](docs/capabilities.md#api) for the actual definitions and round-trip check.
 
-**Pick an object in the view.** [Discovery](docs/discovery.md) statically searches objects, materials and dependencies. To identify an object in the rendered view, use [`createObserver(view)`](docs/observation.md). `capture({ revision })` returns a PNG and `frameRef`. Pass that frame and version to `pick({ frameRef, revision, x, y })`. Coordinates start at the image’s top-left and range from 0 to 1. A ray cast against the saved frame geometry returns `objectId`. Capture a new frame after the revision changes or the camera or geometry moves.
+## Materials, processes and seeds
 
-**Preview and adopt.** Start an [authoring session](docs/authoring.md) with `createAuthoring(engine, spec)` and target edits by object ID. Pass the current `revision` and an `ops` list to `preview`, then display the returned scene as a candidate. Use the new revision returned by each successful operation. `accept` groups preview rounds into one change. `discard` clears a preview. After handling any pending preview, `undo` reverses an adopted change. Updating `parameters` requires the complete replacement value for that field.
+Material definitions express color, roughness, metalness, opacity, emissive values and texture references. The layered texture composer calls `base.paint(S, p)` to create grain, pores and color variation. When enabled, `finish.paint(S, p)` adds process marks such as turning, planing or glazing. A regular texture uses generate(ctx) to write pixels. A layered texture composes registered bases and finishes and can output color, normal, roughness and occlusion channels.
 
-**Save and rebuild.** Pass `session.snapshot()` to [`serializeScene`](src/serialization.js). The host persists the adopted scene as JSON. Preview state and undo history stay in the authoring session. `deserializeScene` checks the outer format. In the example, the material is defined in the recipe, so the scene can be rebuilt with a fresh engine. If the work references external dependencies, restore compatible registrations and assets before validation and construction. Browsers decode image assets. Check `await graph.ready` before rendering.
+Seeds participate in scatter, noise, edge damage and texture generation. Scatter and noise derive their random values from the node path, recipe seed and node seed, so reordering nodes can change the result. Texture generation also uses the reference seed, texture ID, the texture definition’s `version` (default 1) and normalized parameters. Reproduction requires the same inputs, implementation, assets and execution order, with deterministic functions; the host should preserve dependency versions. The B003 clay.glazed surface combines the jiangnan.clay base with the wheel finish, showing how material identity, substrate and process work together. See the [material reference](docs/capabilities.md#materials).
 
-## Reuse generators and surface finishes
+## Three.js and project roles
 
-Make board width or spacing a `$param` to generate several rack sizes from the same node tree. Use `registerPrimitive` to define a shape’s parameter constraints, triangle estimator and build function. Register a common composition as a `registerOperator` template so multiple recipes can call it by name.
+`createSceneGraph` builds the scene graph synchronously, organizing Three.js Groups and Meshes by object ID and adding hemisphere and directional lights. `createScene` adds a perspective camera and a WebGLRenderer. Procedural textures produce DataTexture instances; browser image assets decode asynchronously. Check the result of `await graph.ready` or `await view.ready` and redraw after decoding succeeds.
 
-A material token can point to a recipe-local definition or a shared `registerMaterial` entry. There are two patterns for procedural textures. Register a generator with `registerTexture` to write pixels directly, or register a base and finish with `registerMaterialBase` and `registerMaterialFinish`, then combine them with `registerLayeredTexture`. One base can then use different finishes, and a finish can serve compatible bases. See the [extension guide](docs/extend/README.md) and [architecture and data flow](docs/architecture.md).
+Three.js provides the rendering foundation. data-engine focuses on construction data, registration, evaluation, validation, scene assembly, observation and authoring interfaces. Product-level camera policy, post-processing, asset delivery, user interaction, accounts and cloud services belong to the host application.
 
-## Construction experiment · B003 riverside shop
+yuy is the AI-native creation product and ecosystem entry point. data-engine focuses on construction data and scene runtime. yuy-civ focuses on process assets, feedback and social collaboration protocols. The projects can compose while retaining distinct responsibilities.
 
-From the repository root, run `npm run demo` and open `http://127.0.0.1:4173/` in a WebGL-capable browser. Switch the lattice in the material close-up, restore the original and save a PNG. To try same-frame picking, adoption, undo and scene loading, open the [two-window example](examples/browser-demo/README.md) at `http://127.0.0.1:4173/examples/browser-demo/`.
+## Observation, preview and revision control
 
-| Full assembly | Lattice, wood grain and roof tiles |
-| --- | --- |
-| ![Full riverside shop render](examples/b003/assets/overview.png) | ![Material close-up before lattice edit](examples/b003/assets/detail-before.png) |
+Create an observer with `createObserver(view)` and call `capture({ revision, focusId })` to get a PNG and a `frameRef`. Call `pick({ frameRef, revision, x, y })` on the same observer to get the object ID, world intersection, distance, face index and material index. Coordinates start at the top left of the image and range from 0 to 1 along each axis. Capture again after the camera, scene or revision changes.
 
-The [complete model](examples/b003/model.js) builds groups with their own seeds and budgets. The [lattice variant](examples/b003/model.js#L32) changes only G02’s `style: 'straight'` and `cols: 5`. The [standalone viewer](examples/b003/viewer.js) caches both versions for comparison from the same camera position.
+Continuing the rack example, preview a change from three shelves to four, then save the accepted scene:
 
-Trace the surface recipe through the first G101 item in the [pottery group](examples/b003/model.js#L835). Its group recipe uses `seed: 3047`, and the component selects `material: 'clay-glaze'`. The [material definition](examples/b003/model.js#L1198) uses `texture.id` to reference the procedural texture `clay.glazed`, whose own seed is `13`. The [layered registration](examples/b003/model.js#L1747) combines the clay base `base: 'jiangnan.clay'` with the throwing technique `finish: 'wheel'`.
+~~~js
+import { createAuthoring } from './src/index.js';
 
-To tighten the wheel rings, increase `wheelPitch` in `texture.params` (default 14). The `wheel` parameter controls their strength. Change `texture.seed` to vary the random surface details. The [texture generator](src/vendor/recipe-kernel.cjs#L3465) derives a seed from the recipe and texture seeds, texture ID, version and parameters. A shared material definition affects every component that uses it. To change one pot alone, copy the material definition in the palette, give the pot its own token and add the token to the group’s `tokens` list.
+const session = createAuthoring(createEngine(), reopened);
+const draft = checked(session.preview({
+  revision: session.context().revision,
+  ops: [{
+    op: 'update',
+    id: 'rack',
+    patch: { parameters: { count: 4, width: 0.9 } },
+  }],
+}));
 
-[Experiment guide](examples/b003/README.md) · [Assembly and component tests](test/b003-model.test.js) · [Storage measurement method](docs/storage-comparison.md) (run `node tools/compare-storage.js` to compare recipe payloads, expanded geometry and indexed prototypes with instance translations)
+// Show draft.preview and accept after confirmation.
+checked(session.accept({ revision: draft.revision }));
+const updated = serializeScene(session.snapshot());
+~~~
 
-## Contributing
+`preview` supports adding, updating and removing objects by ID. Pass the latest `revision` to `accept` or `discard`. With no pending draft, `undo` reverts an accepted change. The session rejects stale revisions. `snapshot()` returns only the accepted scene. The host updates the view and restores registrations and assets before rebuilding.
 
-Bring a reproducible recipe and expected dimensions to discuss. Contributions to generators, materials, adapters and regression tests are welcome. Join us if you’d like to help maintain the engine and its examples over the long term.
+## B003 case study: Riverside shop
 
-[Contribution guide](CONTRIBUTING.md) · [Issues](https://github.com/YIncg03/data-engine/issues) · [Pull Requests](https://github.com/YIncg03/data-engine/pulls) · [contact@yuanyou.cloud](mailto:contact@yuanyou.cloud)
+The riverside shop uses 126 calls to 34 component types across 45 assembly groups. It shows how component recipes, an assembly table and procedural surfaces form a complete building.
 
-[X @YIncg03](https://x.com/YIncg03) · Xiaohongshu `qingxian_dev` · Bilibili `轻弦_dev` · QQ group `1138467596` (scan to join)
+~~~sh
+npm ci
+npm run demo
+~~~
 
-<a href="docs/assets/yuanyou-qq-group-1138467596.jpg"><img src="docs/assets/yuanyou-qq-group-1138467596.jpg" alt="YuanYou QQ group 1138467596 QR code" width="280"></a>
+Open http://127.0.0.1:4173/ in a WebGL-capable browser. See the [B003 guide](examples/b003/README.md), [assembly model](examples/b003/model.js) and [B003 test](test/b003-model.test.js).
 
-## License and extension safety
+## Recipe and mesh representations
 
-Code is licensed under the [Apache License 2.0](LICENSE), which grants no rights to the YuanYou trademark. Extensions execute in the host JavaScript environment. The engine does not provide a code sandbox. Load trusted extensions only, and confirm your rights to input assets, textures and external code.
+The [storage comparison tool](tools/compare-storage.js) and [methodology](docs/storage-comparison.md) compare recipes, expanded geometry and indexed prototypes with instance translations. Regular arrays and procedural components preserve editable counts, spacing, dimensions, materials and seeds in compact recipes. Irregular objects or independently edited parts can be represented as separate objects or variants. The methodology documents measurements for the included cases.
 
-[Security](SECURITY.md) · [Third-party licenses](THIRD_PARTY_NOTICES.md) · [Notice](NOTICE) · [Trademark](TRADEMARK.md)
+## Current scope
+
+The public runtime supports the full editing workflow: evaluate and validate a recipe, build a scene, pick an object, preview edits, save the result and rebuild it. Use custom primitives for geometry, template operators to compose parts, value operators to compute parameters, and material and texture registrations to define surfaces.
+
+Extension callbacks run in the host’s JavaScript environment, so load only trusted code. See the [capability map](docs/capabilities.md) for how the runtime uses each field.
+
+## Development and collaboration
+
+Node.js 22 or later is required.
+
+~~~sh
+npm ci
+npm test
+~~~
+
+Tests cover registration, recipe validation and construction, materials and textures, scene lifecycle, asynchronous batches, observation and picking, authoring revisions, dependency discovery, storage comparison and B003 instances. Browser and WebGL paths use the repository's browser environment.
+
+Contributions to recipes, primitives, operators, materials, texture generators, host adapters and regression tests are welcome.
+
+[Contributing](CONTRIBUTING.md) · [Issues](https://github.com/YIncg03/data-engine/issues) · [Pull requests](https://github.com/YIncg03/data-engine/pulls)
+
+## Contact
+
+Email: [contact@yuanyou.cloud](mailto:contact@yuanyou.cloud). Join QQ group **1138467596** by searching for the Yuanyou co-creation group or scanning the QR code.
+
+<a href="docs/assets/yuanyou-qq-group-1138467596.jpg"><img src="docs/assets/yuanyou-qq-group-1138467596.jpg" alt="Yuanyou QQ group 1138467596 QR code" width="280"></a>
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE). Third-party licenses for Three.js and other dependencies are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
