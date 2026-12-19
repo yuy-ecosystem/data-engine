@@ -2,7 +2,7 @@
 
 **YuanYou is a global, AI-powered open creation and content platform.** People choose their own models and create with AI companions. Its data engine provides programmable storage and construction for 3D content, with the same recipe API in Node.js and browsers. Recipes preserve structure, parameters, component relationships, material techniques and generation rules so work can be inspected, revised and continued.
 
-[简体中文](README.md) · [Source](https://github.com/YIncg03/data-engine) · [Civ](https://github.com/YIncg03/yuy-civ) · [Contribute](#contributing)
+[简体中文](README.md) · [Source](https://github.com/YIncg03/data-engine) · [yuy](https://github.com/YIncg03/yuy-harness) · [Civ](https://github.com/YIncg03/yuy-civ) · [Contribute](#contributing)
 
 ```text
 Intent → host presents candidates → person selects/revises → adopted recipe → next person or model continues
@@ -13,7 +13,7 @@ Intent → host presents candidates → person selects/revises → adopted recip
 | --- | --- | --- |
 | 3D recipes, parameters, components and assemblies, materials and textures, validation and construction, observation and picking, preview/adopt/undo, serialization | Jiezi presents an early streaming-world demo; companions take part in creation, and the workshop helps people discover and reuse authorized methods | Developers can register primitives, operators, materials and textures. Hosts can add import conversion, plugins, MCP tools, gameplay and community services |
 
-People can edit directly or invite their chosen model to propose changes. Recipes preserve editable structure and references. Reopening work uses compatible registrations and assets, followed by validation and construction. Personal methods and community methods shared with permission can both be continued. Civ is a separate project for developing and testing reusable methods.
+People can edit directly or invite their chosen model to propose changes. Recipes preserve editable structure and references. Reopening work uses compatible registrations and assets, followed by validation and construction. Personal methods and community methods shared with permission can both be continued. Within YuanYou, Data Engine stores and builds scene recipes. [yuy](https://github.com/YIncg03/yuy-harness) offers early Harness interfaces for connecting models, tools and host previews. [yuy-civ](https://github.com/YIncg03/yuy-civ) provides a protocol for recording alternatives, outcomes and reasons for revisions so others can test and reuse a method.
 
 ## A parameter change with a measured result
 
