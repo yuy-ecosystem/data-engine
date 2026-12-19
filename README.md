@@ -4,7 +4,7 @@
 
 两组层架用同一种板材、同一个层距。下次打开作品，怎样只给左架加一层？**把排板规则写进配方，把层数留给每个对象。** 读回场景后，按对象 ID 改一个参数，就能从新生成的几何量出改动。
 
-[yuy（元悠）](https://github.com/YIncg03/yuy) 是元悠的主开源项目，也是综合产品与共创生态入口，[data-engine](https://github.com/YIncg03/data-engine) 是可独立运行的作品构建子库，[yuy-civ](https://github.com/YIncg03/yuy-civ) 提供可选的经验协议。
+[yuy](https://github.com/YIncg03/yuy) 是元悠的主开源项目，也是综合产品与共创生态入口，[data-engine](https://github.com/YIncg03/data-engine) 是可独立运行的作品构建子库，[yuy-civ](https://github.com/YIncg03/yuy-civ) 提供可选的经验协议。
 
 ## 读回两组层架，给左架加一层
 
