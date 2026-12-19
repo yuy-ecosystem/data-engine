@@ -64,7 +64,11 @@ Accounts, memory, the workshop, MCP Host, plugins and community collaboration be
 
 ## Token equity and a longer horizon
 
-**Token equity** lets later creators spend inference on new decisions and reuse validated methods. YuanYou aims to build an AI-native ecosystem where works and methods keep accumulating, gradually connecting digital creation to practice in the physical world.
+Our goal is to build an AI-native ecosystem through the Data Engine and the YuanYou platform. We want less capable or lower-cost models to reuse the methods, components, workflows and evaluation criteria developed by more powerful models, human creators and the community, and to improve them with each project.
+
+Take the window lintel above. If the community shares a tested recipe and criteria for checking its dimensions, the next creator can spend a limited inference budget on new design decisions. By reusing and refining shared work, we aim to narrow the gaps in creative capability and cost across models and advance **token equity**.
+
+Our long-term vision is to **gradually rewrite the real world** by bringing designs refined and tested in digital worlds to life.
 
 The longer-term direction is for an LLM to interpret a goal and propose actions, a JEPA-style world model to research their predicted consequences, and the runtime to execute, with real feedback and criteria checking the result.
 
