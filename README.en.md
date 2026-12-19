@@ -1,88 +1,94 @@
 # Data Engine
 
+**Data Engine is a programmable storage and construction engine designed by YuanYou for large language models (LLMs). It preserves how a work was made for the next creator and their AI.**
+
 [中文](README.md) · [English](README.en.md) · [Source](https://github.com/YIncg03/data-engine) · [Civ](https://github.com/YIncg03/yuy-civ)
 
-**Data Engine is a storage and construction system designed for large language models.** It stores how an object is made, how the parts fit and what can change in a recipe that people and models can edit. A runtime turns the recipe into something you can see and interact with.
+[Contribute](#contributing) · [contact@yuanyou.cloud](mailto:contact@yuanyou.cloud) · Yuanyou QQ group `1138467596`
 
-Imagine asking your AI to turn a shop into a tea room, keep the woodwork and leave room for a wheelchair. With the original recipe, it can identify individual tables and aisles, reuse the timber finish and joinery, change the layout and inspect the entrance again. A different model can pick up the same shop, with its dimensions, materials and assembly relationships intact.
+Imagine asking your AI, “Turn this riverside shop into a tea house. Keep the woodwork and leave a clear route for a wheelchair.” The AI tries different seating layouts and shows you the results. You choose one, and the next creator can pick up where you left off, even with a different model.
 
-**The design goal is to express any mathematically describable structure, relationship or change as a construction rule.** This repository starts with a working 3D implementation: JSON recipes, JavaScript extensions and Three.js rendering. A personal model can author a part, assemble it, inspect the render and revise it without a YUY account or service.
+| B003 riverside shop · full browser render | B003 · lattice, wood grain and roof tiles |
+| --- | --- |
+| ![B003 full shop in the browser](examples/b003/assets/overview.png) | ![B003 original lattice, wood grain and tiles](examples/b003/assets/detail-before.png) |
+
+**Runnable example** · [B003 riverside shop: full render, material close-ups and five reusable components](examples/b003/README.md) · [Complete model](examples/b003/model.js)
 
 ## Quickstart
 
-Requires Node.js 22 or newer. From the repository root, run:
+Requires Node.js 22 or later. From the repository root, run:
 
 ```sh
 npm ci
 npm run demo
 ```
 
-Open `http://127.0.0.1:4173/` in a WebGL-capable browser. Switch from the full B003 shop to the material close-up, change the lattice from the same viewpoint, restore the original or save a PNG.
+Open `http://127.0.0.1:4173/` in a WebGL-capable browser. Explore the runnable B003 building and its material close-up, change the lattice from the same viewpoint, restore the original or save a PNG. This repository runs the B003 building demo. The AI conversation above illustrates a possible workflow.
 
-The [engine capability map](docs/capabilities.en.md) traces ten extension kinds through recipes, construction and rendering. It also shows how a host can pick objects, edit parameters, save and reload.
+## YuanYou: Getting work done through play
+
+YUY Jiezi features Liuqiao Ferry, an early technical demo of a streaming world. Nearby areas become interactive first, and details load as you explore.
+
+We envision a personal AI companion that remembers your preferences and a workshop where creators share both their work and the methods behind it. With your permission, the companion could connect to external tools and workflows through MCP. While renovating the tea house in Jiezi, you could reuse another creator’s woodwork from the workshop. A proposed plugin could then export a bill of materials for your chosen layout.
+
+[Civ](https://github.com/YIncg03/yuy-civ) is a separate project for collecting, testing and improving reusable methods.
 
 ## How it works
 
-- **Named parameters** let a model adjust roof width (`span`) and roof pitch in degrees (`slopeDeg`). The runtime generates geometry from the rules.
-- **Extensions and composition** let applications generate geometry with primitives, compose parts with template operators and macros, and compute parameters with value operators and expression functions. Materials can use generated textures. Layered textures combine a base, a finish and aging. Applications can register trusted extensions without changing the engine core.
-- **Recipes and instances**: recipes reference generators, while scene instances keep separate IDs, recipes and transforms. Changing a shared generator affects dependent objects when rebuilt. Override parameters to edit one instance. Serialization stores recipes and references. Compatible extensions and external assets must be supplied again when loading.
-- **Reuse and feedback across models**: different models can use the same generators and recipes. A model can inspect dependencies, propose a local edit, recalculate constraints, inspect the actual render and refine the result. Running an existing rule does not require another model call.
+Data Engine stores structure, parameters, component relationships, material techniques and generation rules as editable recipes. Hosts can register [ten kinds of definitions](docs/capabilities.en.md#registration) — primitives, template operators, macros, value operators, expression functions, materials, material bases, material finishes, textures and layered textures. Creators combine these definitions into components and assemblies. Hosts can add importers, converters, plugins, MCP integrations and gameplay.
 
-## Why keep the construction process?
+Recipes store parameters and references. They do not embed generator implementations or version packages. Rebuilding requires compatible registered dependencies and referenced assets. Serialization preserves recipes, instances and references.
 
-An editor driven by a model can also make a change. The difference is **what the next author receives**. The saved recipe is itself input that another model can read, compare, combine and edit locally. Generators expand repetitive detail. If a technique is missing, a developer can register a primitive or operator for later authors to use. Rebuilding a work requires its references, compatible generators and any necessary assets as well as the recipe.
+B003’s pottery jars use the `clay-glaze` material. Its `clay.glazed` texture combines a `jiangnan.clay` base with a `wheel` finish that draws throwing rings. To make a matching tea caddy, reuse the material and keep the recipe seed (`3047`) and texture seed (`13`) along with the same parameters and compatible dependencies. Change the texture seed to try a different pattern while keeping the clay and finish.
 
-A hundred shops can share one joinery system. Running an existing generator consumes no model tokens. New design work, inference, rendering and distribution still cost resources. Reuse lets users spend more of their budget on what is new. The comparison below also shows when storing the result directly is cheaper.
+A host can capture a frame, pick a jar and use its object ID to preview a change. Once the user accepts the draft, the host saves the accepted `snapshot()` with `serializeScene`. On reload, `deserializeScene` checks only the outer structure. Restore compatible registrations and assets, then validate, rebuild and render.
 
-## Reproducible storage comparison
+## Reusable construction
 
-The same rule array contains 120 torus knots. Its full recipe is **353 B**, one indexed prototype plus 120 translations is **20,160 B**, and expanded geometry buffers are **8,847,360 B**. For this example, the recipe uses about **98.25%** and **99.996%** fewer bytes, respectively. These figures compare uncompressed content payloads only, excluding the engine, generator registration code, shared material definitions, textures and container overhead.
+Named parameters let a model or person revise a recipe and rebuild it from rules. Components and assemblies combine parts such as columns, lattice, counters and tiles. Materials can refer to procedural textures and image assets. Observation and picking let a host capture frames and identify objects. Draft editing supports `preview`, `accept`, `discard` and `undo`. Asynchronous scene construction can prioritize visible objects and cancel later batches.
 
-| Example | Recipe JSON | Expanded geometry | Indexed prototype and instance translations |
+## Token equity
+
+**Token equity** means the next creator can spend their inference budget on new decisions without paying for the same trial and error again. Our vision is to advance token equity, build an AI-native ecosystem and gradually reshape the physical world. A shopkeeper could measure a real storefront, try layouts in a digital space, choose one for a builder to implement and share improvements from the build with the community.
+
+An LLM interprets the request. Data Engine rebuilds the layout from the recipe, so the host can calculate clear aisle width from dimensions. We are exploring whether an approach inspired by [V-JEPA 2-AC](https://arxiv.org/abs/2506.09985) could predict where people might crowd after tables move. Such predictions need to be checked against actual use. This repository includes no trained JEPA model.
+
+## Storage comparison
+
+A rule array containing 120 torus knots has a complete recipe of **353 B**, an indexed prototype plus instance translations of **20,160 B**, and expanded geometry buffers of **8,847,360 B**. The figures compare uncompressed payloads for this example. They exclude the engine, registered generator code, shared material definitions, textures and packaging. A simple plane is smaller as a mesh. Run `node tools/compare-storage.js` to reproduce the figures. [Method and limits](docs/storage-comparison.md)
+
+| Example | Recipe JSON | Expanded geometry | Indexed prototype and translations |
 | --- | ---: | ---: | ---: |
 | 1 × 1 plane, 2 triangles | 227 B | 144 B | 108 B |
 | 10 × 12 torus knots, 92,160 triangles | 353 B | 8,847,360 B | 20,160 B |
 
-A mesh is smaller for the small plane. The torus-knot representations use the same construction rule, and the indexed version is expanded and checked byte for byte. The recipe preserves rows, columns, spacing and tube radius. Changing the radius rebuilds the array, while editing one knot requires a separate exception. These figures do not imply a general compression rate or predict total disk use, game size or GPU memory. Run `node tools/compare-storage.js` after installing dependencies to reproduce the measurements. [Method, byte breakdown and limits](docs/storage-comparison.md)
+## Contributing
 
-## Choosing a delivery approach
+Start with a small, useful contribution: add a recipe with a before-and-after image, or document a failure with steps another person can reproduce. Building components, materials, textures, tests, adapters, examples and domain rules are also welcome. See the [contribution guide](CONTRIBUTING.md), browse [Issues](https://github.com/YIncg03/data-engine/issues) and [Pull Requests](https://github.com/YIncg03/data-engine/pulls), or email [contact@yuanyou.cloud](mailto:contact@yuanyou.cloud). We warmly invite you to join us as a long-term contributor or maintainer.
 
-Choose based on what you need to preserve and edit. glTF supports interchange of nodes, meshes and transforms. Three.js `InstancedMesh` shares geometry and materials with per-instance transforms. Unity Prefab manages object hierarchies and instance overrides. Unreal Blueprint packages construction logic in graphs with exposed variables. Data Engine stores editable recipes and instances, while the application supplies extensions, migrations and persistence. Their use cases overlap, so the format alone does not establish an overall advantage.
+Email is the best way to reach us: [contact@yuanyou.cloud](mailto:contact@yuanyou.cloud). You can also find us here:
 
-- [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
-- [Three.js InstancedMesh](https://threejs.org/docs/pages/InstancedMesh.html)
-- [Unity Prefab](https://docs.unity3d.com/cn/6000.0/Manual/prefab-instance-inspector-reference.html)
-- [Unreal Engine Blueprints](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprints-visual-scripting-in-unreal-engine)
-
-**Working example** · [B003 shop: full render, material close-ups and five reusable components](examples/b003/README.md) · [Full model](examples/b003/model.js)
-
-| Full shop in the browser | Original lattice, wood grain and tiles |
+| Platform | Account or link |
 | --- | --- |
-| ![B003 Full shop in the browser](examples/b003/assets/overview.png) | ![B003 Original lattice, wood grain and tiles](examples/b003/assets/detail-before.png) |
+| Email | [contact@yuanyou.cloud](mailto:contact@yuanyou.cloud) |
+| X | [@YIncg03](https://x.com/YIncg03) |
+| Xiaohongshu | `qingxian_dev` |
+| Bilibili | 轻弦_dev |
+| QQ group | `1138467596` |
+| Contribute | [Issues](https://github.com/YIncg03/data-engine/issues) · [Pull Requests](https://github.com/YIncg03/data-engine/pulls) |
 
-## How language and world models can work on the same object
+Search for group ID `1138467596` in QQ, or scan the QR code below to join the Yuanyou (元悠) group.
 
-YUY aims to let people get work done with a personal AI in a world where they also play, create and build lasting relationships. They can edit a work themselves, delegate it or switch models partway through. For that to work, participants need to refer to **the same version, object and action**.
+<a href="docs/assets/yuanyou-qq-group-1138467596.jpg"><img src="docs/assets/yuanyou-qq-group-1138467596.jpg" alt="Yuanyou QQ group 1138467596 QR code" width="280"></a>
 
-Consider the entrance to the tea room:
+## API and safety
 
-| Role | Question | Basis |
-|---|---|---|
-| Language model | What does “easy to enter” mean? Move a table, rotate it or reduce seating? | User intent, constraints and alternative actions |
-| Data Engine and domain rules | Which table moves? How wide is the resulting aisle? | Object identifiers, dimensions, transforms and checkable constraints |
-| World model research | Where might customers and servers get in each other's way under different layouts? | Predict a future representation given the state and action, then compare with observations |
-| Decision and verification | Which trade-off fits the user? What actually changed? | Authorization, execution, measured clearances, images and observed use |
+The [Node entry](src/index.js) `createEngine()` creates an isolated instance. The [browser entry](src/browser.js) uses a module-scoped shared instance. The lockfile pins Three.js 0.160.0. Large scenes can use `createSceneGraphAsync(engine, spec, { signal, objectsPerFrame, visibleIds, onBatch })`; synchronous `createSceneGraph` remains available.
 
-The explicit recipe is editable. A learned latent representation could help anticipate change. Actions and verifiable outcomes connect them. Measure clearance directly; keep a congestion forecast separate from evidence of people using the space. The action-conditioned prediction idea draws on [V-JEPA 2-AC](https://arxiv.org/abs/2506.09985).
+Extensions run in the host environment. The engine does not provide permission isolation, a sandbox or asset license checks for the host. Load trusted extensions and confirm your rights to use input assets, textures and external code. Image assets are decoded in the browser and cannot be decoded directly in Node. Reopening serialized work requires compatible extensions and external assets.
 
-This repository provides construction, editing and observation. YUY separately implements state recording, shadow predictions and result readback. Its built-in strategy is marked untrained. Foot traffic prediction is a research example; neither repository ships a trained world model.
+[Capability map](docs/capabilities.en.md) · [Architecture](docs/architecture.md) · [Authoring](docs/authoring.md) · [Discovery](docs/discovery.md) · [Observation and picking](docs/observation.md) · [Extensions](docs/extend/README.md) · [Security](SECURITY.md) · [Contributing guide](CONTRIBUTING.md)
 
-[**Civ**](https://github.com/YIncg03/yuy-civ) can pass on why a change was chosen, where it fails and how to test it. Authors can share methods under a license. Others can contribute counterexamples and improvements. Data Engine preserves work others can build on; Civ preserves methods others can test.
+## License
 
-## API and limits
-
-The [Node entry](src/index.js) `createEngine()` creates an isolated instance. The [browser entry](src/browser.js) uses a module-scoped shared instance. Both provide authoring, asset discovery, frame observation, scene serialization and loading APIs. The lockfile pins Three.js 0.160.0. The engine cannot recover an original recipe from an arbitrary mesh. Extensions run in the host environment, and the `owner` label does not provide permission isolation. Load trusted code only.
-
-[Architecture](docs/architecture.md) · [Authoring](docs/authoring.md) · [Discovery](docs/discovery.md) · [Frame capture and picking](docs/observation.md) · [Extensions](docs/extend/README.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
-
-Code is licensed under the [Apache License 2.0](LICENSE). See [third-party licenses](THIRD_PARTY_NOTICES.md), [NOTICE](NOTICE) and [trademarks](TRADEMARK.md). The license grants no rights to the Yuanyou trademark. Check your rights to use input assets, textures and extension code.
+Code is licensed under the [Apache License 2.0](LICENSE). See [third-party licenses](THIRD_PARTY_NOTICES.md), [NOTICE](NOTICE) and [trademarks](TRADEMARK.md). The license grants no rights to the Yuanyou trademark. Confirm your rights to use input assets, textures and extension code.
