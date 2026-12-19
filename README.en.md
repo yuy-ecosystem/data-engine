@@ -4,7 +4,7 @@
 
 You reopen a 3D scene to add a shelf to the left rack. The spacing must stay the same, and the right rack should stay exactly as it was. **A recipe preserves the layout rule. Each rack carries its own shelf count.** Change that count by object ID and measure the result on the rebuilt geometry.
 
-[yuy-harness](https://github.com/YIncg03/yuy-harness) is YuanYou’s main open-source project and product entry point, with [data-engine](https://github.com/YIncg03/data-engine) as a standalone library for building 3D scenes and [yuy-civ](https://github.com/YIncg03/yuy-civ) as an optional protocol for sharing experience.
+[yuy (YuanYou)](https://github.com/YIncg03/yuy-harness) is the main open-source project and the place to explore the product and help shape its ecosystem, with [data-engine](https://github.com/YIncg03/data-engine) as a standalone library for building 3D scenes and [yuy-civ](https://github.com/YIncg03/yuy-civ) as an optional protocol for sharing experience.
 
 ## Reopen two racks and add a shelf to one
 
