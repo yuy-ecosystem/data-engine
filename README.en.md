@@ -187,6 +187,30 @@ Open http://127.0.0.1:4173/ in a WebGL-capable browser. See the [B003 guide](exa
 
 The [storage comparison tool](tools/compare-storage.js) and [methodology](docs/storage-comparison.md) compare recipes, expanded geometry and indexed prototypes with instance translations. Regular arrays and procedural components preserve editable counts, spacing, dimensions, materials and seeds in compact recipes. Irregular objects or independently edited parts can be represented as separate objects or variants. The methodology documents measurements for the included cases.
 
+### Storage and transport comparison
+
+These measurements show the payload difference created by editable construction rules. Each cell is **raw bytes / gzip bytes** and counts content payload only.
+
+| Sample | Recipe | Expanded geometry | Indexed prototype + translations |
+| --- | ---: | ---: | ---: |
+| 1 × 1 plane | 227 B / 179 B | 144 B / 46 B | 108 B / 56 B |
+| 120 torus knots | 353 B / 249 B | 8,847,360 B / 714,200 B | 20,160 B / 12,691 B |
+
+For 120 torus knots, the recipe is about **25,063× smaller in raw volume** and about **2,868× smaller in gzip volume** than expanded geometry. Indexed prototype plus translations reduces raw volume by about **99.77%** and gzip volume by about **98.22%** relative to expanded geometry. Gzip bytes are a useful reference for network payloads, while actual transfer also depends on protocol and link conditions.
+
+The following theoretical lower bounds use payload bits only. They exclude HTTP, TLS and round-trip latency.
+
+| Payload | 10 Mbps | 100 Mbps | 1 Gbps |
+| --- | ---: | ---: | ---: |
+| 353 B recipe | 0.282 ms | 0.028 ms | 0.003 ms |
+| 249 B gzip recipe | 0.199 ms | 0.020 ms | 0.002 ms |
+| 8,847,360 B expanded geometry | 7.078 s | 0.708 s | 0.071 s |
+| 714,200 B gzip geometry | 0.571 s | 0.057 s | 0.006 s |
+
+The same recipe can be referenced by multiple scene objects, with each object holding its own parameters and transform. Component, material and texture registrations can also be reused across scenes. Arrays are rebuilt from `rows`, `columns`, `spacing` and `seed`, so changing those parameters can update the whole array. When one part needs independent editing, split it into a separate object or variant. This describes the current recipe, registration and rebuild model. It does not claim general-purpose CDN delivery, an incremental network protocol or automatic quantization compression.
+
+Compared with Blender or Unity, data-engine focuses on preserving editable construction rules and rebuilding them across instances. Mesh export, full DCC capabilities and the game-editor ecosystem remain provided by the host.
+
 ## Current scope
 
 The public runtime supports the full editing workflow: evaluate and validate a recipe, build a scene, pick an object, preview edits, save the result and rebuild it. The general model runtime also supports objects, state, relationships, conditional rules, deterministic evaluation, versions and cross-instance continuation. It checks explicit dependencies before and after construction and avoids returning a partial build when a dependency becomes invalid. Use custom primitives for geometry, template operators to compose parts, value operators to compute parameters, and material and texture registrations to define surfaces.
