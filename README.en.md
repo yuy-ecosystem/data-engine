@@ -189,7 +189,7 @@ The [storage comparison tool](tools/compare-storage.js) and [methodology](docs/s
 
 ## Current scope
 
-The public runtime supports the full editing workflow: evaluate and validate a recipe, build a scene, pick an object, preview edits, save the result and rebuild it. Use custom primitives for geometry, template operators to compose parts, value operators to compute parameters, and material and texture registrations to define surfaces.
+The public runtime supports the full editing workflow: evaluate and validate a recipe, build a scene, pick an object, preview edits, save the result and rebuild it. The general model runtime also supports objects, state, relationships, conditional rules, deterministic evaluation, versions and cross-instance continuation. It checks explicit dependencies before and after construction and avoids returning a partial build when a dependency becomes invalid. Use custom primitives for geometry, template operators to compose parts, value operators to compute parameters, and material and texture registrations to define surfaces.
 
 Extension callbacks run in the host’s JavaScript environment, so load only trusted code. See the [capability map](docs/capabilities.md) for how the runtime uses each field.
 
