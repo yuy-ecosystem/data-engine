@@ -233,4 +233,4 @@ npm test
 
 ## 许可
 
-代码采用 [Apache License 2.0](LICENSE)。Three.js 和其他依赖的许可见[第三方许可](THIRD_PARTY_NOTICES.md)。
+代码采用 [MIT License](LICENSE)。Three.js 和其他依赖的许可见[第三方许可](THIRD_PARTY_NOTICES.md)。

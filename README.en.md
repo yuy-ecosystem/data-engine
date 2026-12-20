@@ -240,4 +240,4 @@ Email: [contact@yuanyou.cloud](mailto:contact@yuanyou.cloud). Join QQ group **11
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE). Third-party licenses for Three.js and other dependencies are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Licensed under the [MIT License](LICENSE). Third-party licenses for Three.js and other dependencies are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
