@@ -89,7 +89,7 @@
     });
   }
 
-  function callFunction(name, args, depth) {
+  function callFunction(name, args, depth, checkOnly) {
     var e = FNS[name];
     if (!e) return { ok: false, why: ui('ui.exprEval.fnNotAllowed', '算式里不许用函数「{name}」（已注册：{list}）', { name: name, list: Object.keys(FNS).sort().join(' / ') }) };
     var lo = e.arity[0], hi = e.arity[1];
@@ -98,6 +98,8 @@
         ? ui('ui.exprEval.arityAtLeast', '「{name}」参数个数不对（要 {min}–多 个）', { name: name, min: lo })
         : ui('ui.exprEval.arity', '「{name}」参数个数不对（要 {count} 个）', { name: name, count: lo === hi ? lo : lo + '–' + hi }) };
     }
+    // 校验公式时只检查名称和参数个数，不运行登记的代码。
+    if (checkOnly) return { ok: true, v: 1 };
     if (e.expr) {
       if ((depth || 0) > 16) return { ok: false, why: ui('ui.exprEval.tooDeep', '函数嵌套调用超过 16 层（可能是自己调自己）：{name}', { name: name }) };
       var bind = {};
@@ -141,7 +143,7 @@
   }
 
 
-  function evaluate(src, lookup, depth) {
+  function evaluate(src, lookup, depth, checkOnly) {
     var look = typeof lookup === 'function'
       ? lookup
       : function (n) { return lookup && own(lookup, n) ? lookup[n] : undefined; };
@@ -179,7 +181,7 @@
           }
           var close = next();
           if (!close || close.t !== ')') return { ok: false, why: ui('ui.exprEval.fnParenOpen', '函数括号没闭合：{src}', { src: src }) };
-          var got = callFunction(t.v, args, depth);
+          var got = callFunction(t.v, args, depth, checkOnly);
           if (!got || !got.ok) return got;
           return got;
         }
@@ -199,7 +201,7 @@
         next();
         var b = factor();
         if (!b.ok) return b;
-        if ((t.t === '/' || t.t === '%') && b.v === 0) return { ok: false, why: ui('ui.exprEval.divZero', '算式除以 0：{src}', { src: src }) };
+        if (!checkOnly && (t.t === '/' || t.t === '%') && b.v === 0) return { ok: false, why: ui('ui.exprEval.divZero', '算式除以 0：{src}', { src: src }) };
         if (t.t === '*') a = { ok: true, v: a.v * b.v };
         else if (t.t === '/') a = { ok: true, v: a.v / b.v };
         else a = { ok: true, v: a.v % b.v };
@@ -244,5 +246,6 @@
   }
 
   return { version: 1, tokenize: tokenize, evaluate: evaluate,
+    check: function (src, lookup) { return evaluate(src, lookup, 0, true); },
     registerFunction: registerFunction, unregisterFunction: unregisterFunction, listFunctions: listFunctions };
 }));

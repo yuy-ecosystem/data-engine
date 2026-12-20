@@ -12,7 +12,10 @@
       "types": "./src/index.d.ts",
       "import": "./src/index.js"
     },
-    "./browser": "./src/browser.js"
+    "./browser": {
+      "types": "./src/index.d.ts",
+      "default": "./src/browser.js"
+    }
   },
   "scripts": {
     "demo": "node tools/serve-browser-demo.js",
@@ -33,6 +36,7 @@
     "src/scene.js",
     "src/serialization.js",
     "src/runtime.js",
+    "src/model.js",
     "src/materials.js",
     "src/vendor/*.cjs",
     "src/vendor/*.browser.js",

@@ -1,12 +1,71 @@
+import { createModelRuntime } from './model.js';
+
 const ID = /^[A-Za-z][a-zA-Z0-9._-]{0,63}$/;
+
+// 分批构建只需预查依赖，避免预先执行全场值算子或重复生成几何。
+export function sceneDependencyError(spec, check) {
+  if (spec.dependencies !== undefined) {
+    const result = check(spec.dependencies);
+    if (!result.ok) return result.error;
+  }
+  for (const [index, item] of spec.objects.entries()) {
+    if (item?.dependencies === undefined) continue;
+    const result = check(item.dependencies);
+    if (!result.ok) return { ...result.error, path: `objects[${index}].${result.error.path}` };
+  }
+}
 
 export function createEngineRuntime({ THREE, kernel, materials, builder, expressions, lexicon }) {
   const valueOperators = new Map();
 
+  // 只记成功登记的版本描述，执行仍由原有十类登记表负责。
+  const registrations = new Map();
+  const keyOf = (kind, id) => `${kind === 'layeredTexture' ? 'texture' : kind}:${id}`;
+
   function register(kind, definition, owner = 'extension') {
+    const version = definition?.version === undefined ? 1 : definition.version;
+    if (!Number.isSafeInteger(version) || version < 1) return failure('extension-version', kind, '登记版本应为正整数。');
+    if (typeof owner !== 'string' || !owner.trim()) return failure('extension-owner', kind, '登记需要有效的归属标识。');
+    let entry = definition;
+    // 材质描述只接收渲染属性，版本属于登记元数据。
+    if (kind === 'material' && definition && Object.hasOwn(definition, 'version')) {
+      const { version: ignored, ...description } = definition;
+      entry = description;
+    }
+    const result = registerDefinition(kind, entry, owner);
+    if (result?.ok) {
+      const id = result.id || result.name || entry.id || entry.name;
+      registrations.set(keyOf(kind, id), { kind, id, owner, version: result.version ?? version });
+    }
+    return result;
+  }
+
+  function registration(kind, id) {
+    const item = registrations.get(keyOf(kind, id));
+    return item && item.kind === kind ? { ...item } : null;
+  }
+
+  function checkDependencies(dependencies = []) {
+    if (!Array.isArray(dependencies)) return failure('dependency-list', 'dependencies', '依赖需要按数组声明。');
+    for (const [index, dep] of dependencies.entries()) {
+      const path = `dependencies[${index}]`;
+      if (!isObject(dep) || typeof dep.kind !== 'string' || typeof dep.id !== 'string' || !ID.test(dep.id) ||
+          !Number.isSafeInteger(dep.version) || dep.version < 1 ||
+          (dep.owner !== undefined && (typeof dep.owner !== 'string' || !dep.owner.trim()))) {
+        return failure('dependency-invalid', path, '依赖需要类别、标识和正整数版本。');
+      }
+      const actual = registration(dep.kind, dep.id);
+      if (!actual) return failure('dependency-missing', path, `缺少登记 ${dep.kind}/${dep.id}。`);
+      if (dep.owner !== undefined && dep.owner !== actual.owner) return failure('dependency-owner', path, `${dep.id} 的登记归属不匹配。`);
+      if (actual.version !== dep.version) return failure('dependency-version', path, `${dep.id} 需要版本 ${dep.version}，当前为 ${actual.version}。`);
+    }
+    return { ok: true };
+  }
+
+  function registerDefinition(kind, definition, owner) {
     const id = definition && String(definition.id || definition.name || '');
     if (!definition || !ID.test(id)) {
-      return failure('extension-id', kind, 'Extension id must start with a lowercase letter and contain at most 64 safe characters.');
+      return failure('extension-id', kind, '登记标识需要以英文字母开头，最多 64 个字符。');
     }
     if (kind === 'primitive') return normalizeResult(kernel.registerPrimitive(definition, owner));
     if (kind === 'operator') return normalizeResult(kernel.registerOperator(definition, owner));
@@ -44,6 +103,12 @@ export function createEngineRuntime({ THREE, kernel, materials, builder, express
   }
 
   function unregister(kind, id, owner) {
+    const result = removeDefinition(kind, id, owner);
+    if (result?.ok) registrations.delete(keyOf(kind, id));
+    return result;
+  }
+
+  function removeDefinition(kind, id, owner) {
     const fn = kind === 'primitive' ? kernel.unregisterPrimitive
       : kind === 'operator' ? kernel.unregisterOperator
         : kind === 'macro' ? kernel.unregisterMacro
@@ -76,7 +141,7 @@ export function createEngineRuntime({ THREE, kernel, materials, builder, express
         const value = entry.run(state);
         if (value !== undefined) state.v[id] = value;
       } catch (error) {
-        return failure('value-operator-threw', id, error.message || String(error));
+        return failure('value-operator-threw', id, error?.message || String(error));
       }
     }
     return { ok: true, values: state.v };
@@ -96,7 +161,12 @@ export function createEngineRuntime({ THREE, kernel, materials, builder, express
     }
   }
 
-  function prepareRecipe(recipe, { valueOperators: steps = [], parameters = {} } = {}) {
+  function prepareRecipe(recipe, options = {}) {
+    if (!isObject(options)) return failure('recipe-options', 'options', '构建选项需要普通对象。');
+    const { valueOperators: steps = [], parameters = {}, dependencies } = options;
+    const check = checkDependencies(dependencies);
+    if (!check.ok) return check;
+    if (!Array.isArray(steps) || !steps.every(id => typeof id === 'string')) return failure('recipe-value-operators', 'valueOperators', '值算子列表应为字符串数组。');
     if (!recipe || typeof recipe !== 'object' || !recipe.root) return failure('recipe-root', 'root', 'Recipe root is required.');
     const computed = runValueOperators(steps, parameters);
     if (!computed.ok) return computed;
@@ -104,6 +174,11 @@ export function createEngineRuntime({ THREE, kernel, materials, builder, express
     if (!expanded.ok) return { ok: false, errors: expanded.errors };
     const prepared = { ...structuredClone(recipe), root: expanded.node };
     return { ok: true, recipe: prepared };
+  }
+
+  function validateRecipe(recipe, options) {
+    const prepared = prepareRecipe(recipe, options);
+    return normalizeResult(prepared.ok ? kernel.validate(prepared.recipe) : prepared);
   }
 
   function buildRecipe(recipe, options) {
@@ -123,6 +198,8 @@ export function createEngineRuntime({ THREE, kernel, materials, builder, express
       errors.push(issue('scene-format', '$', 'Scene must use data-engine-scene version 1 and contain an objects array.'));
       return { ok: false, errors };
     }
+    const dependencyError = sceneDependencyError(spec, checkDependencies);
+    if (dependencyError) return { ok: false, errors: [dependencyError] };
     const seen = new Set();
     spec.objects.forEach((object, index) => {
       const path = `objects[${index}]`;
@@ -137,10 +214,12 @@ export function createEngineRuntime({ THREE, kernel, materials, builder, express
         if (object.valueOperators !== undefined && (!Array.isArray(object.valueOperators) || !object.valueOperators.every(id => typeof id === 'string'))) {
           errors.push(issue('scene-value-operators', `${path}.valueOperators`, 'valueOperators must be an array of registered operator ids.'));
         } else {
-          const prepared = prepareRecipe(object.recipe, { valueOperators: object.valueOperators || [], parameters: object.parameters || {} });
-          const check = prepared.ok ? kernel.validate(prepared.recipe) : prepared;
+          const check = validateRecipe(object.recipe, { valueOperators: object.valueOperators || [], parameters: object.parameters || {}, dependencies: object.dependencies });
           const recipeErrors = check.errors || (check.error ? [check.error] : []);
-          for (const error of recipeErrors) errors.push(issue(error.code, `${path}.recipe.${error.path || error.nodePath || ''}`, error.message));
+          for (const error of recipeErrors) {
+            const base = error.code?.startsWith('dependency-') ? path : path + '.recipe';
+            errors.push(issue(error.code, base + '.' + (error.path || error.nodePath || ''), error.message));
+          }
         }
       }
       for (const field of ['position', 'rotation', 'scale']) {
@@ -183,6 +262,10 @@ export function createEngineRuntime({ THREE, kernel, materials, builder, express
       if (kind === 'valueOperator') return normalizeList([...valueOperators.keys()].sort());
       return normalizeList([]);
     },
+    ...createModelRuntime({ expressions, rngFor: builder.rngFor, checkDependencies, registration, runValueOperators }),
+    registration,
+    checkDependencies,
+    validateRecipe,
     evaluateValue,
     runValueOperators,
     buildRecipe,

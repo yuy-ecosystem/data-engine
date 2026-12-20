@@ -1,4 +1,5 @@
 import * as DefaultThree from 'three';
+import { sceneDependencyError } from './runtime.js';
 
 // 就绪任务随对象实例保存，替换对象时不继承旧实例的失败。
 const texturesByGroup = new WeakMap();
@@ -31,7 +32,7 @@ export function createSceneGraph(engine, spec, options = {}) {
   for (const item of spec.objects) {
     let built;
     try {
-      built = engine.buildRecipe(item.recipe, { valueOperators: item.valueOperators || [], parameters: item.parameters || {}, assets: options.assets });
+      built = engine.buildRecipe(item.recipe, { valueOperators: item.valueOperators || [], parameters: item.parameters || {}, dependencies: item.dependencies, assets: options.assets, textures: options.textures });
     } catch (error) {
       errors.push({ code: error?.code || 'scene-build-failed', path: `objects.${item.id}.recipe`, message: error?.message || String(error) });
       break;
@@ -115,6 +116,8 @@ export async function createSceneGraphAsync(engine, spec, options = {}) {
     const validation = engine.validateScene(spec);
     return { ok: false, errors: validation.errors };
   }
+  const dependencyError = sceneDependencyError(spec, engine.checkDependencies);
+  if (dependencyError) return { ok: false, errors: [dependencyError] };
   const seen = new Set();
   for (const [index, item] of spec.objects.entries()) {
     if (!item || typeof item.id !== 'string' || seen.has(item.id)) return { ok: false, errors: [{ code: seen.has(item?.id) ? 'scene-object-duplicate' : 'scene-object-id', path: `objects[${index}].id`, message: '对象 ID 缺失或重复。' }] };
@@ -164,6 +167,12 @@ export async function createSceneGraphAsync(engine, spec, options = {}) {
       }
     }
     checkCancelled();
+    // 跨帧回调可能撤销已完成批次使用的扩展。
+    const changed = sceneDependencyError(spec, engine.checkDependencies);
+    if (changed) {
+      disposePartial();
+      return { ok: false, errors: [changed] };
+    }
   } catch (error) {
     disposePartial();
     return { ok: false, errors: [{ code: error?.code || 'scene-build-failed', path: 'objects', message: error?.message || String(error) }] };
@@ -272,6 +281,8 @@ export function createScene(engine, spec, { canvas, width, height, pixelRatio = 
     if (index < 0) return { ok: false, errors: [{ code: 'scene-object-missing', path: `objects.${id}`, message: `No scene object named ${id}.` }] };
     const next = structuredClone(current);
     next.objects[index] = { ...next.objects[index], ...structuredClone(patch), id };
+    const dependencyError = sceneDependencyError(next, engine.checkDependencies);
+    if (dependencyError) return { ok: false, errors: [dependencyError] };
     const changed = next.objects[index];
     const rebuilt = createSceneGraph(engine, { ...next, objects: [changed] }, options);
     if (!rebuilt.ok) return rebuilt;

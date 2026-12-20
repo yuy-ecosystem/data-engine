@@ -6,12 +6,14 @@ import { fileURLToPath } from 'node:url';
 const repositoryRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const port = Number(process.env.PORT || 4173);
 const allowedFiles = new Map([
+  ['/examples/stock-flow.js', resolve(repositoryRoot, 'examples/stock-flow.js')],
   ['/src/browser.js', resolve(repositoryRoot, 'src/browser.js')],
   ['/src/authoring.js', resolve(repositoryRoot, 'src/authoring.js')],
   ['/src/observation.js', resolve(repositoryRoot, 'src/observation.js')],
   ['/src/discovery.js', resolve(repositoryRoot, 'src/discovery.js')],
   ['/src/scene.js', resolve(repositoryRoot, 'src/scene.js')],
   ['/src/serialization.js', resolve(repositoryRoot, 'src/serialization.js')],
+  ['/src/model.js', resolve(repositoryRoot, 'src/model.js')],
   ['/src/runtime.js', resolve(repositoryRoot, 'src/runtime.js')],
   ['/src/materials.js', resolve(repositoryRoot, 'src/materials.js')],
   ['/src/vendor/expr-eval.browser.js', resolve(repositoryRoot, 'src/vendor/expr-eval.browser.js')],
